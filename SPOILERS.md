@@ -15,6 +15,12 @@ La poignée du tiroir « Vrai » est cassée en six éclats, un par expérience.
 
 Les six lettres, remises dans l'ordre dans le tiroir « Vide », forment MIROIR (MIRROR en anglais). La poignée revient, « Vrai » s'ouvre, et il contient le visiteur.
 
+## Le bestiaire de Microcosm
+
+Une page s'écrit de deux façons : une espèce s'installe dans la goutte (six vivantes en même temps), ou le visiteur touche une créature d'une sorte encore inconnue. La seconde est bien plus rapide pour les plus rares, qui naissent souvent mais survivent peu.
+
+La lumière choisit qui apparaît : immobile au milieu, elle favorise les espèces de lumière ; dans un coin, celles d'ombre ; souvent déplacée, celles du crépuscule. Sans rien toucher, il faut environ 3 gouttes de six minutes pour en rencontrer la moitié, et 80 pour les 42.
+
 ## Les rendez-vous de la forêt
 
 La forêt compte le temps depuis le dernier geste, à l'heure de l'ordinateur du visiteur (`patience.ts`). Un onglet caché, un ordinateur en veille ou une page fermée comptent aussi.

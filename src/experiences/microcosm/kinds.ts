@@ -13,8 +13,6 @@ export interface WayOfLife {
   name: string
   /** What the creature does, once known. */
   habit: string
-  /** What to try to meet it, checked by tools/measure_species.ts. */
-  clue: string
   hunts: boolean
   /** Hue of the typical specimen. */
   hue: number
@@ -25,7 +23,6 @@ export interface Shape {
   name: string
   /** What the shape gives and what it costs. */
   trade: string
-  clue: string
   typical: Partial<Genome>
   /** How far the genome goes in this direction, from 0 to 1. Negative when it does not. */
   measure(genome: Genome): number
@@ -43,16 +40,11 @@ export interface Kind {
 const LIGHT_HUE = 0.35
 const SHADE_HUE = 0.6
 
-const inLight = t("Gardez la lumière immobile, loin des bords.", "Keep the light still, away from the edges.")
-const atDusk = t("Changez souvent la lumière de place.", "Move the light to a new place often.")
-const inShade = t("Laissez la lumière dans un coin.", "Leave the light in a corner.")
-
 export const WAYS: readonly WayOfLife[] = [
   {
     id: "light",
     name: t("Brouteuse de lumière", "Grazer of the light"),
     habit: t("Elle broute les algues dorées qui poussent sous votre lumière.", "It grazes on the golden algae that grow under your light."),
-    clue: inLight,
     hunts: false,
     hue: 0.2,
   },
@@ -60,7 +52,6 @@ export const WAYS: readonly WayOfLife[] = [
     id: "dusk",
     name: t("Brouteuse du crépuscule", "Grazer of the dusk"),
     habit: t("Elle picore l’or et le bleu, sans exceller dans aucun des deux.", "It nibbles at both the gold and the blue, and is good at neither."),
-    clue: atDusk,
     hunts: false,
     hue: 0.48,
   },
@@ -68,7 +59,6 @@ export const WAYS: readonly WayOfLife[] = [
     id: "shade",
     name: t("Brouteuse d’ombre", "Grazer of the shade"),
     habit: t("Elle broute le plancton bleu, là où votre lumière ne va pas.", "It grazes on the blue plankton, where your light does not go."),
-    clue: inShade,
     hunts: false,
     hue: 0.85,
   },
@@ -76,7 +66,6 @@ export const WAYS: readonly WayOfLife[] = [
     id: "light-hunter",
     name: t("Chasseuse de lumière", "Hunter of the light"),
     habit: t("Elle grignote des algues dorées en attendant mieux : ses voisines.", "It snacks on golden algae while waiting for something better: its neighbours."),
-    clue: inLight,
     hunts: true,
     hue: 0.08,
   },
@@ -84,7 +73,6 @@ export const WAYS: readonly WayOfLife[] = [
     id: "dusk-hunter",
     name: t("Chasseuse du crépuscule", "Hunter of the dusk"),
     habit: t("Elle chasse entre l’or et le bleu, et mord des deux côtés.", "It hunts between the gold and the blue, and bites on both sides."),
-    clue: atDusk,
     hunts: true,
     hue: 0.48,
   },
@@ -92,7 +80,6 @@ export const WAYS: readonly WayOfLife[] = [
     id: "shade-hunter",
     name: t("Chasseuse d’ombre", "Hunter of the shade"),
     habit: t("Elle attend dans le noir que quelqu’un s’éloigne de la lumière.", "It waits in the dark for someone to stray from the light."),
-    clue: inShade,
     hunts: true,
     hue: 0.92,
   },
@@ -108,7 +95,6 @@ export const SHAPES: readonly Shape[] = [
     id: "plain",
     name: t("Ordinaire", "Plain"),
     trade: t("Rien ne dépasse, et elle ne paie pour aucun excès.", "Nothing stands out, and it pays for no excess."),
-    clue: t("Elle ressemble à tout le monde.", "It looks like everybody else."),
     typical: {},
     measure: () => 0,
   },
@@ -116,7 +102,6 @@ export const SHAPES: readonly Shape[] = [
     id: "tiny",
     name: t("Minuscule", "Tiny"),
     trade: t("Elle vit de presque rien, mais presque n’importe qui peut l’avaler.", "It lives on almost nothing, but almost anyone can swallow it."),
-    clue: t("Elle est toute petite.", "It is very small."),
     typical: { size: 0.02 },
     // Being tiny is so common that any other excess is worth more to tell a creature apart.
     measure: ({ size }) => ((TINY - size) / TINY) * 0.35,
@@ -125,7 +110,6 @@ export const SHAPES: readonly Shape[] = [
     id: "fast",
     name: t("Rapide", "Fast"),
     trade: t("Elle file devant tout le monde et le paie en énergie.", "It darts ahead of everyone and pays for it in energy."),
-    clue: t("Elle ne tient pas en place.", "It cannot stay put."),
     typical: { speed: 0.95 },
     measure: ({ speed }) => beyond(speed, 0.62),
   },
@@ -133,7 +117,6 @@ export const SHAPES: readonly Shape[] = [
     id: "seer",
     name: t("Grands yeux", "Wide-eyed"),
     trade: t("Elle repère de loin les repas et les ennuis.", "It spots meals and trouble from far away."),
-    clue: t("Elle voit tout venir.", "It sees everything coming."),
     typical: { sense: 0.97 },
     measure: ({ sense }) => beyond(sense, 0.6),
   },
@@ -141,7 +124,6 @@ export const SHAPES: readonly Shape[] = [
     id: "tail",
     name: t("Longue queue", "Long-tailed"),
     trade: t("Sa queue la fait tourner plus court que les autres.", "Its tail lets it turn more sharply than the others."),
-    clue: t("Elle n’en finit pas.", "It goes on and on."),
     typical: { tail: 0.97 },
     measure: ({ tail }) => beyond(tail, 0.58),
   },
@@ -149,7 +131,6 @@ export const SHAPES: readonly Shape[] = [
     id: "spiny",
     name: t("Épineuse", "Spiny"),
     trade: t("Ses piquants découragent les bouches, mais la ralentissent.", "Its spikes put mouths off, but slow it down."),
-    clue: t("Elle pique.", "It stings."),
     typical: { armor: 0.85 },
     measure: ({ armor }) => beyond(armor, 0.36) * 1.5,
   },
@@ -157,7 +138,6 @@ export const SHAPES: readonly Shape[] = [
     id: "giant",
     name: t("Géante", "Giant"),
     trade: t("Peu de bouches sont assez grandes pour elle, mais il faut nourrir tout ça.", "Few mouths are big enough for it, but all of that has to be fed."),
-    clue: t("Elle prend de la place.", "It takes up room."),
     typical: { size: 0.95 },
     measure: ({ size }) => beyond(size, 0.55) * 1.5,
   },

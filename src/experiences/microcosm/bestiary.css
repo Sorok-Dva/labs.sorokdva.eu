@@ -172,10 +172,6 @@
   color: var(--dust);
 }
 
-.bestiary-sheet .bestiary-sighting {
-  color: var(--sun);
-}
-
 .bestiary-sheet .button {
   margin-top: 0.9rem;
 }

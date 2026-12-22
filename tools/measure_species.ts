@@ -1,7 +1,7 @@
 /**
  * Lets many drops of water live for six minutes and says which kinds of the bestiary settled in them.
  * Usage: node --no-warnings tools/measure_species.ts [number of drops, 96 by default] [first seed]
- * The first table fills FREQUENCIES in src/experiences/microcosm/kinds.ts, the second one checks its clues.
+ * The first table fills FREQUENCIES in src/experiences/microcosm/kinds.ts, the second one shows what the light changes.
  */
 import { availableParallelism } from "node:os"
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads"

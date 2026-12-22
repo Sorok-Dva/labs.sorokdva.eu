@@ -55,9 +55,9 @@ Les textes français et anglais s'écrivent côte à côte : `t("français", "en
 
 ## Microcosm : le bestiaire
 
-Les espèces d'une goutte sont sans fin et leurs noms tirés au sort. Le bestiaire les range dans 42 cases : six modes de vie (lumière, crépuscule ou ombre, brouteuse ou chasseuse) et sept silhouettes. `kindOf` (`src/experiences/microcosm/kinds.ts`) donne sa case à chaque génome. Une page s'écrit quand une espèce s'installe (six vivantes en même temps) ou quand le visiteur touche une créature. Les pages restent dans son navigateur (`localStorage`, `labs:bestiary`).
+Les espèces d'une goutte sont sans fin et leurs noms tirés au sort. Le bestiaire les range dans 42 cases : six modes de vie (lumière, crépuscule ou ombre, brouteuse ou chasseuse) et sept silhouettes. `kindOf` (`src/experiences/microcosm/kinds.ts`) donne sa case à chaque génome. Les pages restent dans le navigateur du visiteur (`localStorage`, `labs:bestiary`). Le bestiaire n'aide jamais : une espèce inconnue n'est qu'une ombre, et les façons de la rencontrer sont dans [SPOILERS.md](SPOILERS.md).
 
-Les raretés affichées et les indices sur la lumière viennent de gouttes simulées. À remesurer après tout changement des règles de vie dans `world.ts` :
+Les raretés affichées viennent de gouttes simulées. À remesurer après tout changement des règles de vie dans `world.ts` :
 
 ```sh
 node --no-warnings tools/measure_species.ts 96   # environ une minute

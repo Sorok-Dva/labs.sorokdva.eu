@@ -59,10 +59,7 @@ function drawIn(canvas: HTMLCanvasElement, genome: Genome, phase: number, disgui
 
 function describeProgress(collection: Collection): string {
   if (collection.isComplete) return t("42 espèces sur 42. Vous aviez la réponse, il ne manquait plus que les questions.", "42 species out of 42. You had the answer, only the questions were missing.")
-  return t(
-    `${collection.size} ${collection.size > 1 ? "espèces rencontrées" : "espèce rencontrée"} sur ${KINDS.length}. Pour en ajouter une, laissez-la s’installer dans la goutte ou touchez-la.`,
-    `${collection.size} species met out of ${KINDS.length}. To add one, let it settle in the drop or touch it.`,
-  )
+  return t(`${collection.size} ${collection.size > 1 ? "espèces rencontrées" : "espèce rencontrée"} sur ${KINDS.length}.`, `${collection.size} species met out of ${KINDS.length}.`)
 }
 
 function describeMeeting({ metAt, settled, peak }: Page): string {
@@ -101,7 +98,10 @@ function describeCollection(collection: Collection): Shareable {
   }
 }
 
-/** Every kind of creature in one table: ways of life from top to bottom, shapes from left to right. */
+/**
+ * Every kind of creature in one table: ways of life from top to bottom, shapes from left to right.
+ * It never helps: a kind nobody has met is only a shadow, and a heading stays hidden until one of its creatures is met.
+ */
 export function openBestiary({ collection, drop, first, fresh, onClose }: Opening): void {
   const dialog = create("dialog", "bestiary")
   const title = create("h2", "", t("Bestiaire", "Bestiary"))
@@ -124,8 +124,9 @@ export function openBestiary({ collection, drop, first, fresh, onClose }: Openin
   const names = create("tr")
   names.setAttribute("role", "row")
   names.append(create("td"))
+  const isMet = (kind: Kind) => collection.page(kind) !== undefined
   for (const shape of SHAPES) {
-    const cell = create("th", "", shape.name)
+    const cell = create("th", "", KINDS.some((kind) => kind.shape === shape && isMet(kind)) ? shape.name : "?")
     cell.scope = "col"
     cell.setAttribute("role", "columnheader")
     names.append(cell)
@@ -138,11 +139,11 @@ export function openBestiary({ collection, drop, first, fresh, onClose }: Openin
   WAYS.forEach((way, row) => {
     const line = create("tr")
     line.setAttribute("role", "row")
-    const heading = create("th", "", way.name)
+    const heading = create("th", "", KINDS.some((kind) => kind.way === way && isMet(kind)) ? way.name : "?")
     heading.scope = "row"
     heading.setAttribute("role", "rowheader")
     line.append(heading)
-    SHAPES.forEach((shape, column) => {
+    SHAPES.forEach((_, column) => {
       const kind = KINDS[row * SHAPES.length + column]
       const page = collection.page(kind)
       const button = create("button", "specimen")
@@ -158,7 +159,7 @@ export function openBestiary({ collection, drop, first, fresh, onClose }: Openin
         button.setAttribute("aria-label", fresh.has(kind.id) ? t(`${kind.name}, nouvelle`, `${kind.name}, new`) : kind.name)
       } else {
         button.append(create("span", "", "?"))
-        button.setAttribute("aria-label", t(`Inconnue : ${way.name}, ${shape.name}`, `Unknown: ${way.name}, ${shape.name}`))
+        button.setAttribute("aria-label", t("Espèce inconnue", "Unknown species"))
       }
       const index = buttons.length
       button.addEventListener("click", () => choose(index))
@@ -211,22 +212,8 @@ export function openBestiary({ collection, drop, first, fresh, onClose }: Openin
     return parts
   }
 
-  function describeUnknown(kind: Kind): HTMLElement[] {
-    const parts = [
-      create("h3", "", t("Encore inconnue", "Still unknown")),
-      create("p", "bestiary-latin", `${kind.way.name}, ${kind.shape.name.toLowerCase()}.`),
-      create("p", "", `${kind.shape.clue} ${kind.way.clue}`),
-      create("p", "", describeRarity(kind)),
-    ]
-    const alive = drop.countAlive(kind)
-    if (alive) {
-      const sighting =
-        alive > 1
-          ? t(`Il y en a ${alive} dans votre goutte en ce moment. Trouvez-en une et touchez-la.`, `There are ${alive} in your drop right now. Find one and touch it.`)
-          : t("Il y en a une dans votre goutte en ce moment. Trouvez-la et touchez-la.", "There is one in your drop right now. Find it and touch it.")
-      parts.push(create("p", "bestiary-sighting", sighting))
-    }
-    return parts
+  function describeUnknown(): HTMLElement[] {
+    return [create("h3", "", t("Encore inconnue", "Still unknown")), create("p", "", t("Elle existe. C’est tout ce qu’on sait.", "It exists. That is all anyone knows."))]
   }
 
   function drawPage(phase: number): void {
@@ -244,7 +231,7 @@ export function openBestiary({ collection, drop, first, fresh, onClose }: Openin
     })
     const kind = KINDS[index]
     const page = collection.page(kind)
-    text.replaceChildren(...(page ? describeKnown(kind, page) : describeUnknown(kind)))
+    text.replaceChildren(...(page ? describeKnown(kind, page) : describeUnknown()))
     text.scrollTop = 0
     if (dialog.open) drawPage(0)
   }

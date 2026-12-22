@@ -32,8 +32,8 @@ mountChrome({
       "Your light grows golden algae. The shade feeds a blue plankton. A creature’s colour tells which of the two it digests: by moving the light, you choose who survives.",
     ),
     t(
-      "Les piquants protègent mais ralentissent. Les yeux voient loin mais coûtent cher. Des mandibules signalent un chasseur. Touchez une créature pour la suivre et l’ajouter à votre bestiaire, ou une bande du bas pour repérer son espèce.",
-      "Spikes protect but slow down. Eyes see far but are expensive. Mandibles mean a hunter. Touch a creature to follow it and add it to your bestiary, or a band at the bottom to spot its species.",
+      "Les piquants protègent mais ralentissent. Les yeux voient loin mais coûtent cher. Des mandibules signalent un chasseur. Touchez une créature pour la suivre, ou une bande du bas pour repérer son espèce.",
+      "Spikes protect but slow down. Eyes see far but are expensive. Mandibles mean a hunter. Touch a creature to follow it, or a band at the bottom to spot its species.",
     ),
   ],
 })
