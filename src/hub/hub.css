@@ -1,0 +1,369 @@
+.hub {
+  background: var(--space);
+}
+
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+
+.scene.is-ready {
+  opacity: 1;
+}
+
+.hub-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: var(--bar-height);
+  padding: 0 clamp(1.25rem, 5vw, 4.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(color-mix(in oklab, var(--space), transparent 12%), transparent);
+}
+
+.hub-bar .bar-button,
+.hub-bar .lang-switch button[aria-pressed="false"] {
+  color: var(--starlight);
+}
+
+.hub-main {
+  position: relative;
+  z-index: 2;
+  width: min(33rem, 100%);
+  min-height: 100dvh;
+  margin-left: clamp(1.25rem, 5vw, 4.5rem);
+  padding: calc(var(--bar-height) + 1rem) 0 2.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+
+.is-diving .hub-main,
+.is-diving .caption {
+  opacity: 0;
+}
+
+.hub-main h1 {
+  font-size: clamp(2.5rem, 4.4vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  max-width: 11ch;
+}
+
+.hub-lede {
+  max-width: 25rem;
+  margin-top: 1.1rem;
+  font-size: 1.08rem;
+  color: var(--dust);
+}
+
+.index {
+  list-style: none;
+  margin: clamp(1.25rem, 4vh, 2.5rem) 0 0;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.index a {
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  align-items: baseline;
+  column-gap: 0.9rem;
+  padding: 0.55rem 0;
+  text-decoration: none;
+}
+
+.index a::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--tint);
+  transform: scale(0.7);
+  transition: transform 0.25s;
+}
+
+.index h2 {
+  font-size: 1.32rem;
+  letter-spacing: -0.005em;
+  transition: color 0.2s;
+}
+
+.index p {
+  grid-column: 2;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--dust);
+}
+
+.index a:hover h2,
+.index li.is-open h2 {
+  color: var(--tint);
+}
+
+.index li.is-open a::before {
+  transform: scale(1.5);
+}
+
+.index .enter {
+  display: none;
+}
+
+.index li.is-open .enter {
+  display: inline;
+  color: var(--starlight);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.caption {
+  position: fixed;
+  z-index: 3;
+  right: clamp(1.25rem, 5vw, 4.5rem);
+  bottom: 1.75rem;
+  max-width: 26rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 1.4rem;
+  background: var(--space);
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--starlight);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.caption.is-visible {
+  opacity: 1;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: var(--veil, var(--space));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s 0.2s;
+}
+
+.veil.is-closing {
+  opacity: 1;
+}
+
+.veil.is-flash {
+  opacity: 1;
+  transition: none;
+}
+
+/* Below this width the furniture sits above the list instead of beside it. */
+@media (max-width: 60rem) {
+  .scene {
+    position: sticky;
+    top: 0;
+    height: 62svh;
+    touch-action: pan-y;
+  }
+
+  .hub-main {
+    min-height: 0;
+    margin: 0;
+    width: auto;
+    padding: 1.5rem clamp(1.25rem, 5vw, 4.5rem) 5rem;
+    background: linear-gradient(transparent, var(--space) 3rem);
+    justify-content: flex-start;
+  }
+
+  .hub-main h1 {
+    max-width: none;
+    font-size: clamp(2.1rem, 9vw, 3.2rem);
+  }
+
+  .index a {
+    padding: 0.8rem 0;
+  }
+
+  .caption {
+    position: absolute;
+    top: calc(62svh - 2.6rem);
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 2.5rem);
+    transform: translateX(-50%);
+    text-align: center;
+  }
+}
+
+@media (min-width: 60.01rem) and (max-height: 46rem) {
+  .hub-main h1 {
+    font-size: 2.6rem;
+  }
+
+  .index a {
+    padding: 0.3rem 0;
+  }
+
+  .index p {
+    font-size: 0.88rem;
+  }
+}
+
+.hub-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin-top: 0.75rem;
+  color: var(--sun);
+}
+
+.hub-links > * {
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.specimen-card small {
+  display: block;
+  font-size: 0.88rem;
+  color: #5d4d2c;
+}
+
+/* The knob, seen from the front, cut in six. */
+.wheel {
+  position: relative;
+  width: 13rem;
+  height: 13rem;
+  margin: 0 auto 1rem;
+}
+
+.wedge {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 7.5rem;
+  height: 6.5rem;
+  margin-left: -3.75rem;
+  padding: 0;
+  border: 0;
+  transform-origin: 50% 100%;
+  transform: rotate(var(--turn)) translateY(-0.3rem);
+  clip-path: polygon(50% 100%, 0% 13.4%, 12% 6.5%, 25% 2.5%, 37% 0.6%, 50% 0%, 63% 0.6%, 75% 2.5%, 88% 6.5%, 100% 13.4%);
+  background: linear-gradient(120deg, #8a5516, #e0ab5c 38%, #fff0cc 50%, #cf9340 66%, #6d4212);
+  color: #2b1704;
+  transition: transform 0.25s;
+}
+
+.wedge span {
+  position: absolute;
+  top: 1.1rem;
+  left: 50%;
+  transform: translateX(-50%) rotate(calc(-1 * var(--turn)));
+  font: 500 1.9rem/1 var(--display);
+}
+
+.wedge:not(:disabled):hover {
+  transform: rotate(var(--turn)) translateY(-0.6rem);
+}
+
+.wedge.is-held {
+  transform: rotate(var(--turn)) translateY(-1.1rem);
+}
+
+.wedge:focus-visible {
+  outline: none;
+  background: #fff0cc;
+}
+
+.wedge.is-missing {
+  background: var(--abyss-2);
+}
+
+.wheel.is-whole .wedge {
+  transform: rotate(var(--turn)) translateY(0.05rem);
+}
+
+.wheel-dialog,
+.specimen-card {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.pages {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.25rem 0 1.5rem;
+  text-align: left;
+}
+
+.pages p {
+  margin: 0;
+}
+
+.pages a {
+  display: block;
+  font-weight: 600;
+  color: var(--starlight);
+}
+
+.pages .page span {
+  color: var(--sun);
+  font-style: italic;
+}
+
+.specimen-card {
+  text-align: left;
+  color: #1b1408;
+  background: #efe9da;
+  border-color: #efe9da;
+}
+
+.specimen-card h2 {
+  font-size: 3rem;
+  color: inherit;
+}
+
+.specimen-card p,
+.specimen-card blockquote {
+  color: inherit;
+}
+
+.specimen-card ul {
+  margin: 1rem 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.specimen-card .button {
+  background: #1b1408;
+  color: #efe9da;
+}
+
+.specimen-card .button.is-quiet {
+  background: none;
+  color: inherit;
+  border-color: #1b1408;
+}
+
+.specimen-card .text-button {
+  color: inherit;
+}

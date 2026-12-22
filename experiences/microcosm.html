@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Microcosm, une goutte d'eau et un seul ancêtre</title>
+    <meta name="title-en" content="Microcosm, one drop of water and one ancestor" />
+    <meta name="description" content="Une vie artificielle née d'un seul ancêtre. Déplacez la lumière et regardez les espèces apparaître, se chasser et s'éteindre." />
+    <meta property="og:title" content="Microcosm" />
+    <meta property="og:description" content="Une goutte d'eau, un seul ancêtre. Vous êtes le soleil." />
+    <meta property="og:url" content="https://labs.sorokdva.eu/experiences/microcosm" />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/microcosm/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <p class="message" id="message" role="status"></p>
+    <aside class="card" id="card" hidden>
+      <canvas id="portrait" aria-hidden="true"></canvas>
+      <h2 id="card-name"></h2>
+      <p id="card-traits"></p>
+      <p id="card-facts"></p>
+      <button type="button" class="text-button" id="release" data-en="Stop following">Ne plus suivre</button>
+    </aside>
+    <section class="panel">
+      <div class="panel-row">
+        <p class="census" id="census"></p>
+        <div class="controls">
+          <fieldset class="speed">
+            <legend class="visually-hidden" data-en="Speed of time">Vitesse du temps</legend>
+            <label><input type="radio" name="speed" value="1" checked />×1</label>
+            <label><input type="radio" name="speed" value="3" />×3</label>
+            <label><input type="radio" name="speed" value="8" />×8</label>
+          </fieldset>
+          <button type="button" class="text-button" id="export" data-en="Save the plate">Enregistrer la planche</button>
+          <button type="button" class="text-button" id="restart" data-en="Start from a new ancestor">Repartir d'un ancêtre</button>
+        </div>
+      </div>
+      <canvas class="stream" id="stream"></canvas>
+    </section>
+  </body>
+</html>

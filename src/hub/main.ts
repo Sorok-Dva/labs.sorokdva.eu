@@ -1,0 +1,732 @@
+import "../shared/base.css"
+import "./hub.css"
+import * as THREE from "three"
+import { countVisitor, readCensus, record, recordOnce } from "../shared/community.ts"
+import { createLangSwitch, createSoundToggle } from "../shared/chrome.ts"
+import { localizeDocument, t } from "../shared/i18n.ts"
+import { fitCanvas, reducedMotion, startLoop } from "../shared/loop.ts"
+import { damping, lerp } from "../shared/math.ts"
+import { occasionOn } from "../shared/occasions.ts"
+import { setAwayTitle } from "../shared/page.ts"
+import { playNoise, playTone } from "../shared/sound.ts"
+import { SHARD_IDS, trail } from "../shared/trail.ts"
+import { CABINET_SIZE, createCabinet, type Drawer, drawerOf } from "./cabinet.ts"
+import { type Experience, EXPERIENCES } from "./catalog.ts"
+import { createSpace } from "./space.ts"
+import { openCard, openTornPage, openWheel } from "./riddle.ts"
+import { Drifters, PinnedPointer, ShardSphere, ShyEyes, TornPage } from "./tricks.ts"
+import { whispers } from "./whispers.ts"
+
+const FOV = 30
+const HOME_YAW = -0.36
+const STUCK_PULLS = 5
+const NO_PULLS = 7
+/** Seconds the eyes put up with being stared at, and seconds they need before they dare to speak. */
+const PATIENCE = 1.9
+const TRUST = 2.2
+const WHISPER_SECONDS = 6.4
+
+function byId<T extends HTMLElement>(id: string): T {
+  const element = document.getElementById(id)
+  if (!element) throw new Error(`Élément introuvable : ${id}`)
+  return element as T
+}
+
+const canvas = byId<HTMLCanvasElement>("scene")
+const captionElement = byId("caption")
+const veil = byId("veil")
+const indexElement = byId("index")
+
+localizeDocument()
+countVisitor()
+byId("tools").append(createSoundToggle(), createLangSwitch())
+
+let captionTimer = 0
+function say(text: string): void {
+  clearTimeout(captionTimer)
+  captionElement.textContent = text
+  captionElement.classList.add("is-visible")
+  captionTimer = window.setTimeout(() => captionElement.classList.remove("is-visible"), 6000)
+}
+
+function buildIndex(): Map<string, HTMLLIElement> {
+  const items = new Map<string, HTMLLIElement>()
+  for (const experience of EXPERIENCES) {
+    const item = document.createElement("li")
+    item.style.setProperty("--tint", experience.color)
+    const link = document.createElement("a")
+    link.href = experience.path
+    const title = document.createElement("h2")
+    title.textContent = experience.title
+    const line = document.createElement("p")
+    const enter = document.createElement("span")
+    enter.className = "enter"
+    enter.textContent = t("Entrer", "Go in")
+    line.append(`${experience.line} `, enter)
+    link.append(title, line)
+    item.append(link)
+    indexElement.append(item)
+    items.set(experience.id, item)
+  }
+  return items
+}
+
+const indexItems = buildIndex()
+
+function createEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const scene = new THREE.Scene()
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshBasicMaterial({ color: "#0a0f1d", side: THREE.BackSide })))
+  const panels: [string, number, [number, number, number], [number, number]][] = [
+    ["#ffc37a", 9, [-7, 3, 5], [5, 7]],
+    ["#7cc4ff", 3.2, [8, 1, 3], [2, 9]],
+    ["#fff0d8", 1.5, [0, 9, 3], [8, 2]],
+    ["#ff8a4c", 3, [3, -2, -9], [9, 5]],
+  ]
+  for (const [color, power, position, size] of panels) {
+    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide })
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(...size), material)
+    panel.position.set(...position)
+    panel.lookAt(0, 0, 0)
+    scene.add(panel)
+  }
+  const generator = new THREE.PMREMGenerator(renderer)
+  const texture = generator.fromScene(scene, 0.03).texture
+  generator.dispose()
+  return texture
+}
+
+class Hub {
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly scene = new THREE.Scene()
+  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 120)
+  private readonly space = createSpace()
+  private readonly cabinet = createCabinet()
+  private readonly rig = new THREE.Group()
+  private readonly drifters = new Drifters()
+  private readonly eyes = new ShyEyes()
+  private readonly shards = new ShardSphere()
+  private readonly page = new TornPage()
+  private readonly captive = new PinnedPointer()
+  private readonly raycaster = new THREE.Raycaster()
+  private readonly pointer = new THREE.Vector2(0, 0)
+  private readonly parallax = new THREE.Vector2()
+  private readonly lamp = new THREE.PointLight("#ffffff", 0, 3.2, 1.7)
+  private readonly homePosition = new THREE.Vector3()
+  private readonly cameraPosition = new THREE.Vector3()
+  private readonly cameraTarget = new THREE.Vector3()
+  private readonly focus = new THREE.Vector3()
+  private readonly scratch = new THREE.Vector3()
+  private readonly mini: THREE.Object3D
+  private readonly targets: THREE.Object3D[] = []
+
+  private active: Drawer | null = null
+  private hovered: Drawer | null = null
+  private kick = 0
+  private yawKick = 0
+  private pulls = 0
+  private depth = 0
+  private dive = 0
+  private diving = false
+  private stared = 0
+  private trusted = 0
+  private secrets: string[] = []
+  private secretIndex = 0
+  private isTouch = false
+  private refusals = 0
+  private leaving = false
+  private realDrawer: Drawer | null = null
+  private knob: THREE.Group | null = null
+  private typed = ""
+
+  constructor() {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.12
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.scene.background = new THREE.Color("#04060d")
+    this.scene.environment = createEnvironment(this.renderer)
+    this.scene.environmentIntensity = 0.55
+
+    // The recursive drawer holds a copy taken before anything else is added to the cabinet.
+    this.mini = this.cabinet.root.clone(true)
+    this.mini.scale.setScalar(0.13)
+
+    this.rig.add(this.cabinet.root)
+    this.scene.add(this.space.group, this.rig, this.drifters.group)
+    this.addLights()
+    this.furnishTricks()
+    for (const drawer of this.cabinet.drawers) {
+      drawer.group.traverse((object) => {
+        if (drawerOf.has(object)) this.targets.push(object)
+      })
+    }
+
+    fitCanvas(canvas, ({ width, height, ratio }) => {
+      this.renderer.setPixelRatio(ratio)
+      this.renderer.setSize(width, height, false)
+      const aspect = width / height
+      const beside = innerWidth > 960
+      this.camera.aspect = aspect
+      const visible = 2 * Math.tan((FOV * Math.PI) / 360)
+      const share = beside ? 0.5 : 0.86
+      const distance = Math.max(CABINET_SIZE.height / (visible * 0.8), (CABINET_SIZE.width + 0.8) / (visible * aspect * share))
+      this.homePosition.set(0, 1.35, distance)
+      if (beside) this.camera.setViewOffset(width, height, -width * 0.2, 0, width, height)
+      else this.camera.clearViewOffset()
+      this.camera.updateProjectionMatrix()
+    })
+    this.cameraPosition.copy(this.homePosition).multiplyScalar(1.35)
+    this.bindPointer()
+    startLoop((dt, time) => this.frame(dt, time))
+  }
+
+  private addLights(): void {
+    const key = new THREE.DirectionalLight("#ffdcb0", 3.6)
+    key.position.set(-5.5, 5, 8)
+    key.castShadow = true
+    key.shadow.mapSize.set(2048, 2048)
+    key.shadow.camera.left = key.shadow.camera.bottom = -3.6
+    key.shadow.camera.right = key.shadow.camera.top = 3.6
+    key.shadow.camera.far = 22
+    key.shadow.bias = -0.0006
+    key.shadow.normalBias = 0.02
+    const rim = new THREE.DirectionalLight("#ff9d52", 1.5)
+    rim.position.set(5, 2.5, -6)
+    const fill = new THREE.DirectionalLight("#7cc4ff", 0.7)
+    fill.position.set(7, -1.5, 5)
+    this.scene.add(key, rim, fill, this.lamp)
+  }
+
+  private furnishTricks(): void {
+    for (const drawer of this.cabinet.drawers) {
+      if (drawer.spec.kind === "eyes") drawer.content.add(this.eyes.group)
+      if (drawer.spec.kind === "recursive") drawer.content.add(this.mini)
+      if (drawer.spec.kind === "slam") {
+        drawer.content.add(this.page.group)
+        if (trail.noConvinced) drawer.relabel(t("Bon", "Fine"))
+      }
+      if (drawer.spec.kind === "empty") drawer.content.add(this.shards.group)
+      if (drawer.spec.kind === "fake") {
+        drawer.content.add(this.captive.group)
+        this.realDrawer = drawer
+        if (trail.finished) drawer.relabel(t("Vous", "You"))
+        if (trail.knobBroken && !trail.knobMended) this.knob = drawer.dropKnob()
+      }
+      if (drawer.spec.kind === "about") {
+        const answer = new THREE.Group()
+        for (const [glyph, x] of [["4", -0.13], ["2", 0.13]] as const) {
+          const material = new THREE.MeshBasicMaterial({ map: glyphTexture(glyph), transparent: true, side: THREE.DoubleSide, depthWrite: false })
+          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), material)
+          mesh.position.x = x
+          answer.add(mesh)
+        }
+        drawer.content.add(answer)
+      }
+    }
+  }
+
+  private bindPointer(): void {
+    let pressX = 0
+    let pressY = 0
+    const locate = (event: PointerEvent) => {
+      const box = canvas.getBoundingClientRect()
+      this.pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2)
+    }
+    addEventListener("pointermove", (event) => {
+      locate(event)
+      if (event.pointerType !== "mouse") return
+      const inScene = event.target === canvas
+      this.setHovered(inScene ? this.pickDrawer() : null)
+    })
+    canvas.addEventListener("pointerdown", (event) => {
+      pressX = event.clientX
+      pressY = event.clientY
+    })
+    canvas.addEventListener("click", (event) => {
+      this.isTouch = (event as PointerEvent).pointerType === "touch"
+      if (Math.hypot(event.clientX - pressX, event.clientY - pressY) > 12) return
+      locate(event as PointerEvent)
+      const drawer = this.pickDrawer()
+      if (drawer) this.activate(drawer)
+      else this.close()
+    })
+    addEventListener("keydown", (event) => {
+      if (event.key === "Escape") this.close()
+      this.typed = (this.typed + event.key.toLowerCase()).slice(-9)
+      if (this.typed.endsWith("42") || this.typed.endsWith("sorokdva") || this.typed.endsWith("sorok-dva")) this.salute()
+    })
+  }
+
+  private pickDrawer(): Drawer | null {
+    this.raycaster.setFromCamera(this.pointer, this.camera)
+    const hit = this.raycaster.intersectObjects(this.targets, false)[0]
+    return (hit && drawerOf.get(hit.object)) ?? null
+  }
+
+  private setHovered(drawer: Drawer | null): void {
+    this.hovered = drawer
+    canvas.style.cursor = drawer ? "pointer" : ""
+  }
+
+  private slide(): void {
+    playNoise({ frequency: 520, duration: 0.42, gain: 0.35, q: 0.7 })
+  }
+
+  open(drawer: Drawer): void {
+    if (this.active === drawer) return
+    if (this.active) this.active.target = 0
+    this.active = drawer
+    drawer.stiffness = 48
+    drawer.target = 1
+    this.slide()
+    for (const [id, item] of indexItems) item.classList.toggle("is-open", id === drawer.spec.experience?.id)
+    this.lamp.color.set(drawer.spec.experience?.color ?? "#ffc978")
+  }
+
+  openExperience(id: string): void {
+    const drawer = this.cabinet.drawers.find((entry) => entry.spec.experience?.id === id)
+    if (drawer) this.open(drawer)
+  }
+
+  close(): void {
+    if (this.active) this.active.target = 0
+    this.active = null
+    for (const item of indexItems.values()) item.classList.remove("is-open")
+  }
+
+  private activate(drawer: Drawer): void {
+    const wasOpen = this.active === drawer
+    recordOnce("first-drawer", drawer.spec.experience?.id ?? drawer.spec.kind)
+    switch (drawer.spec.kind) {
+      case "experience":
+        if (wasOpen) this.enter(drawer.spec.experience!)
+        else this.open(drawer)
+        return
+      case "random": {
+        const choices = this.cabinet.drawers.filter((entry) => entry.spec.experience && entry !== this.active)
+        this.open(choices[Math.floor(Math.random() * choices.length)])
+        drawer.velocity += 2.5
+        return
+      }
+      case "fake":
+        this.pullFake(drawer)
+        return
+      case "stuck":
+        this.pullStuck(drawer)
+        return
+      case "slam":
+        this.slam(drawer)
+        return
+      case "eyes":
+        if (wasOpen) {
+          location.href = "/registre/"
+          return
+        }
+        this.open(drawer)
+        this.stared = this.trusted = 0
+        void readCensus().then((census) => (this.secrets = whispers(census)))
+        return
+      case "recursive":
+        if (wasOpen) this.startDive()
+        else {
+          this.open(drawer)
+          say(t("Un cabinet. Rouvrez-le pour entrer dedans.", "A cabinet. Click again to go inside."))
+        }
+        return
+      case "empty":
+        if (wasOpen && trail.found.length) return this.examineShards()
+        if (wasOpen) return this.close()
+        this.open(drawer)
+        this.describeEmptyDrawer()
+        return
+      case "about":
+        if (wasOpen) {
+          location.href = "https://sorokdva.eu"
+          return
+        }
+        this.open(drawer)
+        say(t("Sorok-Dva, quarante-deux en russe. C’est lui qui range. Rouvrez pour aller le voir.", "Sorok-Dva, Russian for forty-two. He keeps the place tidy. Click again to visit him."))
+    }
+  }
+
+  private describeEmptyDrawer(): void {
+    const count = trail.found.length
+    if (trail.knobMended) say(t("Vide, pour de bon cette fois.", "Empty, for good this time."))
+    else if (!count) say(t("Vide. Quelque chose de rond y a laissé une trace.", "Empty. Something round left a mark in it."))
+    else if (!trail.knobBroken) say(t("Les éclats d’une poignée que vous n’avez pas encore cassée. Rouvrez pour les examiner.", "Shards of a knob you have not broken yet. Click again to examine them."))
+    else say(t(`${count} éclat${count > 1 ? "s" : ""} sur 6. Rouvrez pour les examiner.`, `${count} shard${count > 1 ? "s" : ""} out of 6. Click again to examine them.`))
+  }
+
+  examineShards(): void {
+    openWheel(() => {
+      this.mendKnob()
+      say(t("La poignée est revenue sur « Vrai ».", "The knob is back on “Real”."))
+    })
+  }
+
+  private mendKnob(): void {
+    trail.mendKnob()
+    const drawer = this.realDrawer
+    if (!drawer) return
+    // The shards may have been gathered without ever breaking the knob: it then simply starts to turn.
+    if (!drawer.knobs.length && this.knob) {
+      drawer.restoreKnob(this.knob)
+      this.targets.push(...this.knob.children)
+    }
+    this.close()
+    drawer.velocity += 3
+    playTone({ frequency: 1240, duration: 0.8, gain: 0.1, type: "triangle" })
+  }
+
+  private pullFake(drawer: Drawer): void {
+    if (trail.knobMended) {
+      if (this.active === drawer) {
+        this.close()
+        return
+      }
+      this.open(drawer)
+      drawer.stiffness = 16
+      say(t("Il n’a jamais été faux. Il attendait d’avoir quelqu’un à mettre dedans.", "It was never fake. It was waiting to have someone to put inside."))
+      window.setTimeout(() => this.active === drawer && openCard(() => drawer.relabel(t("Vous", "You"))), 3600)
+      return
+    }
+    const placement = drawer.knobs[0]?.matrixWorld.clone()
+    const knob = drawer.dropKnob()
+    this.close()
+    if (!knob || !placement) {
+      say(t("Sans poignée, ça n’ouvre plus.", "Without a knob, it will not open."))
+      return
+    }
+    trail.breakKnob()
+    record("broke-knob")
+    this.knob = knob.clone(true)
+    placement.decompose(knob.position, knob.quaternion, knob.scale)
+    const direction = new THREE.Vector3(-0.25, 0.22, 1.1).applyQuaternion(this.rig.getWorldQuaternion(new THREE.Quaternion()))
+    this.drifters.release(knob, direction)
+    playTone({ frequency: 1240, duration: 0.5, gain: 0.12, type: "triangle" })
+    playTone({ frequency: 1860, duration: 0.35, gain: 0.06 })
+    say(
+      trail.found.length
+        ? t("C’était un faux tiroir. Et voilà d’où viennent vos éclats.", "That was a fake drawer. And that is where your shards come from.")
+        : t("C’était un faux tiroir. Vous avez cassé la poignée.", "That was a fake drawer. You broke the knob."),
+    )
+  }
+
+  /** On the days that deserve it, the cabinet does not wait to be asked. */
+  celebrate(): void {
+    if (!this.active && !document.querySelector("dialog[open]")) this.salute()
+  }
+
+  /** Every drawer opens in turn, for whoever types the right number. */
+  private salute(): void {
+    this.typed = ""
+    this.close()
+    this.cabinet.drawers.forEach((drawer, i) => window.setTimeout(() => {
+      drawer.velocity += 6.5
+      playTone({ frequency: 220 * 2 ** (i / 7), duration: 0.5, gain: 0.05, type: "triangle" })
+    }, i * 70))
+    say(t("Quarante-deux tiroirs, si l’on compte ceux des tiroirs.", "Forty-two drawers, if you count the drawers’ drawers."))
+  }
+
+  private pullStuck(drawer: Drawer): void {
+    if (this.pulls >= STUCK_PULLS) {
+      if (this.active === drawer) this.close()
+      else this.open(drawer)
+      return
+    }
+    this.pulls++
+    this.close()
+    this.yawKick += 0.09 + this.pulls * 0.035
+    drawer.velocity += 1.6 + this.pulls * 0.25
+    playNoise({ frequency: 160 + this.pulls * 40, duration: 0.16, gain: 0.8 })
+    if (this.pulls < STUCK_PULLS) {
+      const complaints = [
+        t("Il résiste.", "It resists."),
+        t("Encore. Il a bougé.", "Again. It moved."),
+        t("C’est le meuble qui vient, pas le tiroir.", "The furniture is coming, not the drawer."),
+        t("Presque.", "Almost."),
+      ]
+      say(complaints[this.pulls - 1])
+      return
+    }
+    record("freed-marbles")
+    this.open(drawer)
+    drawer.stiffness = 190
+    this.kick = 0.5
+    const origin = drawer.group.getWorldPosition(new THREE.Vector3())
+    this.drifters.burstMarbles(origin.add(new THREE.Vector3(0, 0.15, 0.3)), 42)
+    for (let i = 0; i < 9; i++) window.setTimeout(() => playTone({ frequency: 900 + Math.random() * 1700, duration: 0.25, gain: 0.05 }), i * 60)
+    say(t("42 billes. Elles étaient triées.", "42 marbles. They used to be sorted."))
+  }
+
+  /** It refuses less and less firmly, then gives in for good. */
+  private slam(drawer: Drawer): void {
+    if (trail.noConvinced) {
+      if (this.active === drawer) return openTornPage()
+      this.open(drawer)
+      say(t("Une page arrachée. Rouvrez pour la lire.", "A torn page. Click again to read it."))
+      return
+    }
+    this.refusals++
+    if (this.refusals >= NO_PULLS) {
+      trail.convinceNo()
+      record("convinced-no")
+      this.open(drawer)
+      drawer.stiffness = 14
+      drawer.relabel(t("Bon", "Fine"))
+      playTone({ frequency: 294, duration: 1.4, gain: 0.08, type: "triangle" })
+      playTone({ frequency: 440, duration: 1.8, gain: 0.05, type: "triangle" })
+      say(t("Bon. D’accord. Il cachait une page arrachée, rouvrez pour la lire.", "Fine. All right. It was hiding a torn page, click again to read it."))
+      return
+    }
+    const force = 1 - (this.refusals - 1) / NO_PULLS
+    const refusal = [
+      t("Il a dit non.", "It said no."),
+      t("Toujours non.", "Still no."),
+      t("C’est écrit dessus, pourtant.", "It is written on it, you know."),
+      t("Non, mais moins fort.", "No, but less loudly."),
+      t("Il hésite.", "It hesitates."),
+      t("Non ? Il n’en est plus sûr.", "No? It is not so sure any more."),
+    ][this.refusals - 1]
+    this.open(drawer)
+    drawer.stiffness = 130
+    window.setTimeout(() => {
+      if (this.active !== drawer) return
+      this.close()
+      drawer.stiffness = 420
+      window.setTimeout(() => {
+        this.kick = force
+        playNoise({ frequency: 90, duration: 0.5, gain: 1.2 * force, q: 0.6 })
+        for (const other of this.cabinet.drawers) if (other !== drawer && other.spec.kind !== "fake") other.velocity += Math.random() * 2.6 * force
+      }, 130)
+      say(refusal)
+    }, 620 + this.refusals * 100)
+  }
+
+  private startDive(): void {
+    if (this.diving) return
+    this.diving = true
+    document.body.classList.add("is-diving")
+    this.dive = 0
+    playTone({ frequency: 180, duration: 1.4, gain: 0.12 })
+  }
+
+  private finishDive(): void {
+    this.diving = false
+    document.body.classList.remove("is-diving")
+    this.dive = 0
+    record("went-inside")
+    this.depth++
+    for (const drawer of this.cabinet.drawers) {
+      drawer.open = drawer.target = drawer.velocity = 0
+    }
+    this.active = null
+    this.cameraPosition.copy(this.homePosition)
+    this.cameraTarget.set(0, 0, 0)
+    veil.classList.add("is-flash")
+    requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.remove("is-flash")))
+    say(
+      this.depth === 1
+        ? t("Vous êtes dans le tiroir du cabinet. C’est le même cabinet.", "You are inside the cabinet’s drawer. It is the same cabinet.")
+        : t(`Profondeur : ${this.depth} cabinets.`, `Depth: ${this.depth} cabinets.`),
+    )
+  }
+
+  enter(experience: Experience): void {
+    if (this.leaving) return
+    this.leaving = true
+    recordOnce("first-drawer", experience.id)
+    this.openExperience(experience.id)
+    this.slide()
+    veil.style.setProperty("--veil", "var(--space)")
+    veil.classList.add("is-closing")
+    window.setTimeout(() => (location.href = experience.path), reducedMotion ? 60 : 640)
+  }
+
+  /** The page can come back from the browser cache exactly as it was left. */
+  reset(): void {
+    this.leaving = false
+    veil.classList.remove("is-closing")
+  }
+
+  private frame(dt: number, time: number): void {
+    const still = reducedMotion ? 0 : 1
+    this.space.update(time * still)
+    this.parallax.lerp(this.pointer, damping(2.4, dt))
+
+    for (const drawer of this.cabinet.drawers) {
+      if (drawer !== this.active) drawer.target = drawer === this.hovered && drawer.spec.kind !== "fake" && drawer.spec.kind !== "stuck" ? 0.085 : 0
+      drawer.update(dt, time)
+    }
+    this.updateEyes(dt, time)
+    this.shards.update(time, trail.found.length, trail.knobMended)
+    this.page.group.visible = trail.noConvinced
+    this.page.update(time * still)
+    this.captive.group.visible = trail.knobMended
+    this.captive.update(time * still, this.parallax)
+    // The visitor's pointer cannot be both in the drawer and on the screen.
+    if (trail.knobMended) canvas.style.cursor = this.active === this.realDrawer ? "none" : this.hovered ? "pointer" : ""
+    this.mini.rotation.y = this.diving ? lerp(this.mini.rotation.y, 0, damping(6, dt)) : Math.sin(time * 0.5) * 0.35
+    this.drifters.update(dt)
+
+    this.kick *= 1 - damping(7, dt)
+    this.yawKick *= 1 - damping(1.6, dt)
+    const shake = this.kick * Math.sin(time * 62) * 0.05
+    this.rig.position.set(shake, Math.sin(time * 0.55) * 0.055 * still - this.kick * 0.03, 0)
+    this.rig.rotation.set(Math.sin(time * 0.37) * 0.012 * still, HOME_YAW + this.parallax.x * 0.1 * still + this.yawKick, Math.sin(time * 0.43) * 0.014 * still + shake * 0.3)
+    this.rig.updateMatrixWorld()
+
+    this.moveCamera(dt)
+    this.renderer.render(this.scene, this.camera)
+    canvas.classList.add("is-ready")
+  }
+
+  private updateEyes(dt: number, time: number): void {
+    const drawer = this.active
+    if (drawer?.spec.kind !== "eyes") return
+    this.eyes.group.getWorldPosition(this.scratch).project(this.camera)
+    const look = new THREE.Vector2(this.pointer.x - this.scratch.x, this.pointer.y - this.scratch.y)
+    const distance = look.length()
+    this.eyes.update(time, dt, look.normalize().multiplyScalar(Math.min(1, distance * 3)))
+    // A finger does not hover: on a touch screen the eyes are never stared at.
+    const isStaring = !this.isTouch && distance < 0.16
+    this.stared = isStaring ? this.stared + dt : 0
+    this.trusted = isStaring ? Math.min(this.trusted, TRUST - 1) : this.trusted + dt
+    if (this.stared > PATIENCE) {
+      drawer.stiffness = 360
+      this.close()
+      record("upset-eyes")
+      say(t("Vous l’avez vexé. Il ne parle que si on regarde ailleurs.", "You upset it. It only talks when you look away."))
+    } else if (this.trusted > TRUST && this.secrets.length) {
+      this.trusted = TRUST - WHISPER_SECONDS
+      say(this.secrets[this.secretIndex % this.secrets.length])
+      this.secretIndex++
+      playNoise({ frequency: 3400, duration: 0.35, gain: 0.12, q: 0.7 })
+    }
+  }
+
+  private moveCamera(dt: number): void {
+    const position = this.scratch.copy(this.homePosition)
+    position.x += this.parallax.x * 0.35
+    position.y += this.parallax.y * 0.25
+    this.focus.set(0, -0.05, 0)
+
+    if (this.active) {
+      const point = this.active.focusPoint(new THREE.Vector3()).applyMatrix4(this.cabinet.root.matrixWorld)
+      const closeness = this.leaving ? 0.8 : 0.17
+      this.focus.lerp(point, this.leaving ? 1 : 0.3)
+      position.lerp(point, closeness)
+      position.y += this.leaving ? 0.1 : 0.35
+    }
+    if (this.diving) {
+      this.dive += dt / 1.5
+      const goal = this.mini.getWorldPosition(new THREE.Vector3())
+      const eased = this.dive * this.dive * (3 - 2 * this.dive)
+      position.lerp(goal.clone().add(new THREE.Vector3(0, 1.35, this.homePosition.z).multiplyScalar(0.13)), eased)
+      this.focus.lerp(goal, eased)
+      if (this.dive >= 1) return this.finishDive()
+    }
+
+    const rate = this.diving ? 14 : this.leaving ? 4 : 2.8
+    this.cameraPosition.lerp(position, damping(rate, dt))
+    this.cameraTarget.lerp(this.focus, damping(rate, dt))
+    this.camera.position.copy(this.cameraPosition)
+    this.camera.lookAt(this.cameraTarget)
+
+    const power = this.active ? 2.6 * Math.min(1, this.active.open) : 0
+    this.lamp.intensity = lerp(this.lamp.intensity, power, damping(6, dt))
+    if (this.active) this.active.content.getWorldPosition(this.lamp.position).add(new THREE.Vector3(0, 0.35, 0.25))
+  }
+}
+
+function glyphTexture(glyph: string): THREE.CanvasTexture {
+  const surface = document.createElement("canvas")
+  surface.width = surface.height = 256
+  const context = surface.getContext("2d")!
+  context.font = '300 230px "Space Grotesk Variable", sans-serif'
+  context.textAlign = "center"
+  context.textBaseline = "middle"
+  context.fillStyle = "#ffc978"
+  context.fillText(glyph, 128, 136)
+  const texture = new THREE.CanvasTexture(surface)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+const hubLinks = document.createElement("div")
+hubLinks.className = "hub-links"
+const registerLink = document.createElement("a")
+registerLink.className = "text-button"
+registerLink.href = "/registre/"
+registerLink.textContent = t("Ce que font les autres", "What the others do")
+hubLinks.append(registerLink)
+indexElement.parentElement!.after(hubLinks)
+
+/** A way to the shards that needs neither the 3D scene nor a mouse. */
+function addShardLink(examine: () => void): void {
+  if (!trail.found.length && !trail.knobMended) return
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "text-button shard-link"
+  button.textContent = trail.finished
+    ? t("Relire votre étiquette", "Read your label again")
+    : trail.knobMended
+      ? t("La poignée est revenue sur « Vrai »", "The knob is back on “Real”")
+      : t(`Éclats trouvés : ${trail.found.length} sur ${SHARD_IDS.length}`, `Shards found: ${trail.found.length} of ${SHARD_IDS.length}`)
+  button.addEventListener("click", () => (trail.knobMended ? openCard(() => {}) : examine()))
+  hubLinks.append(button)
+}
+
+function greet(): void {
+  if (trail.finished) byId("lede").textContent = t("Des expériences à ouvrir dans le navigateur. Vous faites maintenant partie de la collection.", "Things to open right here in the browser. You are now part of the collection.")
+  const occasion = occasionOn(new Date())
+  const hour = new Date().getHours()
+  if (occasion === "birthday") say(t("Aujourd’hui, Sorok-Dva a quarante-deux ans. Il y a des bougies dans la forêt.", "Today, Sorok-Dva turns forty-two. There are candles in the forest."))
+  else if (occasion) say(t("2042. L’année porte enfin le bon numéro.", "2042. The year finally has the right number."))
+  else if (hour < 5) say(t(`Il est ${hour === 0 ? "minuit passé" : `${hour} heure${hour > 1 ? "s" : ""} du matin`}. Le cabinet ne dort pas non plus.`, "It is the middle of the night. The cabinet is not asleep either."))
+  console.log(
+    `%c${t("Vous regardez derrière le meuble.", "You are looking behind the furniture.")}%c\n${t(
+      "La poignée du tiroir « Vrai » est en six morceaux, un par monde. Chacun porte une lettre. Le gardien, lui, est introuvable.",
+      "The knob of the drawer marked “Real” is in six pieces, one per world. Each carries a letter. The keeper is nowhere to be found.",
+    )}`,
+    "font: 300 22px sans-serif; color: #ffc978",
+    "font: 14px sans-serif",
+  )
+}
+
+async function start(): Promise<void> {
+  greet()
+  setAwayTitle("Un tiroir s’est rouvert", "A drawer has opened again")
+  // The labels are painted on canvases, so the typeface has to be there first.
+  await Promise.all([document.fonts.load('500 40px "Space Grotesk Variable"'), document.fonts.load('300 40px "Space Grotesk Variable"')]).catch(() => [])
+  let hub: Hub
+  try {
+    hub = new Hub()
+  } catch (error) {
+    // Without WebGL the list of experiences is still a complete home page.
+    console.warn(error)
+    canvas.remove()
+    addShardLink(() => openWheel(() => trail.mendKnob()))
+    return
+  }
+  addShardLink(() => hub.examineShards())
+  if (occasionOn(new Date())) setTimeout(() => hub.celebrate(), 7000)
+  if (import.meta.env.DEV) Object.assign(window, { hub })
+
+  for (const experience of EXPERIENCES) {
+    const link = indexItems.get(experience.id)!.querySelector("a")!
+    link.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && hub.openExperience(experience.id))
+    link.addEventListener("focus", () => hub.openExperience(experience.id))
+    link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+      event.preventDefault()
+      hub.enter(experience)
+    })
+  }
+  addEventListener("pageshow", () => hub.reset())
+  const requested = location.hash.slice(1)
+  if (requested) hub.openExperience(requested)
+}
+
+void start()

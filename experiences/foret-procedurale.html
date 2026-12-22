@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Forêt procédurale, ne bougez plus</title>
+    <meta name="title-en" content="Procedural forest, stop moving" />
+    <meta name="description" content="Une forêt timide qui ne pousse que si vous restez immobile. Tenez assez longtemps et vous verrez ce qu'elle fait quand elle vous oublie." />
+    <meta property="og:title" content="Forêt procédurale" />
+    <meta property="og:description" content="Elle attend que vous partiez. Ne bougez plus." />
+    <meta property="og:url" content="https://labs.sorokdva.eu/experiences/foret-procedurale" />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/foret-procedurale/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <p class="narration" id="narration" role="status"></p>
+    <section class="ledger">
+      <p id="status"></p>
+      <div>
+        <button type="button" class="text-button" id="share" data-en="Send this forest">Envoyer cette forêt</button>
+        <button type="button" class="text-button" id="another" data-en="Another forest">Une autre forêt</button>
+      </div>
+    </section>
+  </body>
+</html>
