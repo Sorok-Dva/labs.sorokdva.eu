@@ -30,9 +30,16 @@ function profile(position: number): number {
   return position < 0.25 ? 0.82 + position * 0.72 : 1 - (position - 0.25) ** 1.4 * 0.98
 }
 
+/** What is left of a creature nobody has met: a shadow, and eyes in the dark. */
+export interface Disguise {
+  body: string
+  eyes: string
+}
+
 /** Draws a creature from its genes. `detail` drops the fine parts when it is only a few pixels wide. */
-export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: number): void {
+export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: number, disguise?: Disguise): void {
   const { genome, radius, segments, spine, phase } = body
+  const tint = (alpha: number, lighten = 0) => disguise?.body ?? bodyColor(genome.hue, alpha, lighten)
   const last = segments - 1
   const sway = radius * (0.1 + genome.speed * 0.2)
   const xs: number[] = []
@@ -60,7 +67,7 @@ export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: 
 
   if (detail > 0) {
     // Flagella for the fast ones, spines for the armoured ones.
-    context.strokeStyle = bodyColor(genome.hue, 0.6, 0.25)
+    context.strokeStyle = tint(0.6, 0.25)
     context.lineCap = "round"
     const lashes = genome.speed > 0.55 ? 3 : 1
     context.lineWidth = Math.max(0.6, radius * 0.09)
@@ -78,7 +85,7 @@ export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: 
     context.stroke()
     if (genome.armor > 0.1) {
       context.lineWidth = Math.max(0.7, radius * (0.05 + genome.armor * 0.08))
-      context.strokeStyle = bodyColor(genome.hue, 0.9, 0.55)
+      context.strokeStyle = tint(0.9, 0.55)
       context.beginPath()
       const spike = radius * (0.25 + genome.armor * 0.95)
       for (let i = 0; i < segments; i++) {
@@ -119,27 +126,29 @@ export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: 
   }
   context.quadraticCurveTo(px + headX * rs[0] * 0.8, py + headY * rs[0] * 0.8, tipX, tipY)
   context.closePath()
-  context.fillStyle = bodyColor(genome.hue, 0.5)
+  context.fillStyle = tint(0.5)
   context.fill()
-  context.strokeStyle = bodyColor(genome.hue, 0.95, 0.3)
+  context.strokeStyle = tint(0.95, 0.3)
   context.lineWidth = Math.max(0.6, radius * 0.09)
   context.stroke()
   if (detail === 0) return
 
-  const middle = Math.min(last, 1)
-  context.fillStyle = bodyColor(genome.hue, 0.85, 0.12)
-  context.beginPath()
-  context.arc(xs[middle], ys[middle], radius * 0.36, 0, TAU)
-  context.fill()
-  context.fillStyle = "rgba(4,6,13,0.45)"
-  context.beginPath()
-  context.arc(xs[middle] + radius * 0.06, ys[middle], radius * 0.15, 0, TAU)
-  context.fill()
+  if (!disguise) {
+    const middle = Math.min(last, 1)
+    context.fillStyle = tint(0.85, 0.12)
+    context.beginPath()
+    context.arc(xs[middle], ys[middle], radius * 0.36, 0, TAU)
+    context.fill()
+    context.fillStyle = "rgba(4,6,13,0.45)"
+    context.beginPath()
+    context.arc(xs[middle] + radius * 0.06, ys[middle], radius * 0.15, 0, TAU)
+    context.fill()
+  }
 
   if (genome.diet > 0.26) {
     const gape = 0.35 + body.bite * 0.7
     const size = rs[0] * (0.55 + genome.diet * 0.95)
-    context.strokeStyle = bodyColor(genome.hue, 1, 0.65)
+    context.strokeStyle = tint(1, 0.65)
     context.lineWidth = Math.max(0.8, radius * 0.13)
     context.beginPath()
     for (const side of [-1, 1]) {
@@ -162,7 +171,7 @@ export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: 
     for (const side of [-1, 1]) {
       const ex = xs[0] + headX * rs[0] * (0.35 - pair * 0.6) + nx[0] * side * rs[0] * 0.55
       const ey = ys[0] + headY * rs[0] * (0.35 - pair * 0.6) + ny[0] * side * rs[0] * 0.55
-      context.fillStyle = "#f3f1e9"
+      context.fillStyle = disguise?.eyes ?? "#f3f1e9"
       context.beginPath()
       context.arc(ex, ey, eye * (pair ? 0.7 : 1), 0, TAU)
       context.fill()
@@ -174,16 +183,30 @@ export function drawBody(context: CanvasRenderingContext2D, body: Body, detail: 
   }
 }
 
-/** Draws a genome as a still specimen, centred and scaled to a box. */
-export function drawPortrait(context: CanvasRenderingContext2D, genome: Genome, x: number, y: number, size: number, phase: number): void {
+function measureBody(genome: Genome, size: number): { segments: number; radius: number; span: number } {
   const segments = 3 + Math.round(genome.tail * 6)
-  const relative = 0.55 + genome.size * 0.75
-  const radius = (size * 0.42 * relative) / (1 + segments * 0.24)
+  const radius = (size * 0.42 * (0.55 + genome.size * 0.75)) / (1 + segments * 0.24)
+  return { segments, radius, span: (segments - 1) * radius * 0.62 }
+}
+
+/** Draws a genome as a still specimen, centred and scaled to a box. */
+export function drawPortrait(context: CanvasRenderingContext2D, genome: Genome, x: number, y: number, size: number, phase: number, disguise?: Disguise): void {
+  const { segments, radius, span } = measureBody(genome, size)
   const spine = new Float32Array(segments * 2)
-  const span = (segments - 1) * radius * 0.62
   for (let i = 0; i < segments; i++) {
     spine[i * 2] = x + span / 2 - i * radius * 0.62
     spine[i * 2 + 1] = y
   }
-  drawBody(context, { genome, radius, segments, spine, phase, bite: 0 }, 2)
+  drawBody(context, { genome, radius, segments, spine, phase, bite: 0 }, 2, disguise)
+}
+
+/** Same portrait, kept inside its frame from the flagella to the jaws. */
+export function drawFramedPortrait(context: CanvasRenderingContext2D, genome: Genome, frame: { x: number; y: number; width: number; height: number }, phase: number, disguise?: Disguise): void {
+  const size = Math.min(frame.width * 0.86, frame.height * 1.5)
+  const { radius, span } = measureBody(genome, size)
+  const behind = span / 2 + radius * (0.9 + genome.speed * 2.6)
+  const ahead = span / 2 + radius * (genome.diet > 0.26 ? 1.5 + genome.diet * 0.8 : 1.1)
+  const scale = Math.min(1, (frame.width * 0.92) / (behind + ahead))
+  const x = frame.x + frame.width / 2 + ((behind - ahead) / 2) * scale
+  drawPortrait(context, genome, x, frame.y + frame.height / 2, size * scale, phase, disguise)
 }

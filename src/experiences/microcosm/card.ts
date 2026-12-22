@@ -1,6 +1,6 @@
 import { t } from "../../shared/i18n.ts"
 import { BODY, type View } from "../../shared/postcard.ts"
-import { bodyColor, drawPortrait } from "./anatomy.ts"
+import { bodyColor, type Disguise, drawFramedPortrait, drawPortrait } from "./anatomy.ts"
 import type { Genome } from "./genome.ts"
 
 export interface Specimen {
@@ -9,15 +9,33 @@ export interface Specimen {
   population: number
 }
 
-/** The species still alive, as plates in a naturalist's book lit by the visitor's sun. */
-export function paintSpecimens(context: CanvasRenderingContext2D, view: View, specimens: Specimen[]): void {
-  const { width, height, stage, format } = view
+function paintSun(context: CanvasRenderingContext2D, { width, height }: View): void {
   const halo = context.createRadialGradient(width * 0.82, 0, 0, width * 0.82, 0, Math.max(width, height))
   halo.addColorStop(0, "rgba(255,176,84,0.5)")
   halo.addColorStop(0.35, "rgba(224,120,52,0.17)")
   halo.addColorStop(1, "rgba(224,120,52,0)")
   context.fillStyle = halo
   context.fillRect(0, 0, width, height)
+}
+
+/** The whole table of the bestiary, with shadows in the places still empty. */
+export function paintBestiary(context: CanvasRenderingContext2D, view: View, entries: { genome: Genome; disguise?: Disguise }[], columns: number): void {
+  const { stage } = view
+  paintSun(context, view)
+  const rows = Math.ceil(entries.length / columns)
+  const cellWidth = stage.width / columns
+  const cellHeight = Math.min(stage.height / rows, cellWidth * 1.15)
+  const top = stage.y + (stage.height - rows * cellHeight) / 2
+  entries.forEach(({ genome, disguise }, i) => {
+    const frame = { x: stage.x + cellWidth * (i % columns), y: top + cellHeight * Math.floor(i / columns), width: cellWidth, height: cellHeight }
+    drawFramedPortrait(context, genome, frame, i * 1.7, disguise)
+  })
+}
+
+/** The species still alive, as plates in a naturalist's book lit by the visitor's sun. */
+export function paintSpecimens(context: CanvasRenderingContext2D, view: View, specimens: Specimen[]): void {
+  const { stage, format } = view
+  paintSun(context, view)
 
   const shown = specimens.slice(0, { post: 6, story: 6, link: 4 }[format])
   const text = format === "link" ? 24 : 30

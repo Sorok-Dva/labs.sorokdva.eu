@@ -53,6 +53,16 @@ Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question"
 
 Les textes français et anglais s'écrivent côte à côte : `t("français", "english")` dans le code, `data-en="…"` dans le HTML (balises `<title>` et `<meta>` comprises).
 
+## Microcosm : le bestiaire
+
+Les espèces d'une goutte sont sans fin et leurs noms tirés au sort. Le bestiaire les range dans 42 cases : six modes de vie (lumière, crépuscule ou ombre, brouteuse ou chasseuse) et sept silhouettes. `kindOf` (`src/experiences/microcosm/kinds.ts`) donne sa case à chaque génome. Une page s'écrit quand une espèce s'installe (six vivantes en même temps) ou quand le visiteur touche une créature. Les pages restent dans son navigateur (`localStorage`, `labs:bestiary`).
+
+Les raretés affichées et les indices sur la lumière viennent de gouttes simulées. À remesurer après tout changement des règles de vie dans `world.ts` :
+
+```sh
+node --no-warnings tools/measure_species.ts 96   # environ une minute
+```
+
 ## Partager
 
 **Les images avec les résultats** (publication 1080 × 1350, story 1080 × 1920) sont dessinées dans le navigateur du visiteur et n'en sortent que s'il les partage. `src/shared/postcard.ts` compose l'image, `share.ts` ouvre la fenêtre, et chaque expérience peint sa scène dans son `card.ts` ou son `main.ts`.
