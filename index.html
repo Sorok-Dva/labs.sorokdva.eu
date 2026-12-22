@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  Vous êtes derrière le cabinet. Le dos n'est jamais verni, personne ne regarde.
+  Le gardien passait par ici pour sortir. Il a laissé un mot : « Il montre tout le monde et ne garde personne. »
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Labs, cabinet de curiosités numériques</title>
+    <meta name="title-en" content="Labs, a cabinet of digital curiosities" />
+    <meta name="description" content="Un cabinet de curiosités qui flotte dans l'espace. Tirez un tiroir : vie artificielle, bancs de poissons, forêt timide, illusions, fractales et lettres muettes." />
+    <meta property="og:title" content="Labs, cabinet de curiosités numériques" />
+    <meta property="og:description" content="Un cabinet de curiosités qui flotte dans l'espace. Tirez un tiroir, certains contiennent quelque chose." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://labs.sorokdva.eu/" />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/hub/main.ts"></script>
+  </head>
+  <body class="hub">
+    <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+    <header class="hub-bar">
+      <a class="bar-back" href="https://sorokdva.eu"><b>[42]</b><span>Sorok-Dva</span></a>
+      <div class="bar-tools" id="tools"></div>
+    </header>
+    <main class="hub-main">
+      <h1 data-en="Cabinet of digital curiosities">Cabinet de curiosités numériques</h1>
+      <p class="hub-lede" id="lede" data-en="Things to open right here in the browser. Pull a drawer: some of them contain something.">Des expériences à ouvrir dans le navigateur. Tirez un tiroir, certains contiennent quelque chose.</p>
+      <nav aria-label="Expériences"><ul class="index" id="index"></ul></nav>
+    </main>
+    <p class="caption" id="caption" role="status"></p>
+    <div class="veil" id="veil" aria-hidden="true"></div>
+  </body>
+</html>

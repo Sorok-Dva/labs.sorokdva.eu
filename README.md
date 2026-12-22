@@ -1,0 +1,64 @@
+# Labs, cabinet de curiosités numériques
+
+Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, six expériences plein écran et un registre anonyme de ce que font les visiteurs.
+
+```sh
+npm install
+npm run dev       # serveur de développement
+npm test          # tests des moteurs (simulations, fractales, lettres muettes)
+npm run build     # vérifie les types puis écrit le site dans build/
+npm run preview   # sert build/ en local
+npm run census    # le serveur du registre, en production
+```
+
+`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. La seule requête du site est `/api/census`, sur le même domaine.
+
+## Le registre (statistiques de la communauté)
+
+Le serveur ne garde que des histogrammes : « un trait de plus à sept pétales ». Pas d'identifiant, pas de cookie, pas d'adresse, pas de date par réponse. C'est le navigateur qui retient dans quelle colonne il se trouve (`localStorage`, `labs:census`) et qui demande à changer de colonne ; il peut aussi se retirer, depuis `/registre/`.
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/shared/census.ts` | Les questions et leurs colonnes, communes aux pages et au serveur |
+| `src/shared/community.ts` | Enregistrer une réponse, lire le registre, en sortir |
+| `src/shared/standings.ts` | Les phrases (« 12 % des visiteurs ont fait pareil ») |
+| `server/` | Le serveur : Node seul, sans dépendance, données dans un fichier SQLite |
+
+Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, le site fonctionne normalement et n'affiche aucune comparaison. Il n'y a pas de compte, donc rien n'empêche quelqu'un d'obstiné de fausser les chiffres : le serveur limite seulement à 40 envois par minute et par adresse, gardée en mémoire une minute.
+
+En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`).
+
+En production, il faut Node 22.18 ou plus récent (ou `server/Dockerfile`) et une règle nginx, à placer dans le `server` du site :
+
+```nginx
+location = /api/census {
+    proxy_pass http://127.0.0.1:4242;
+    proxy_set_header X-Real-IP $remote_addr;
+    client_max_body_size 4k;
+}
+```
+
+Variables : `PORT` (4242), `HOST` (127.0.0.1), `LABS_CENSUS` (chemin du fichier SQLite, à sauvegarder). Avec Docker, ne publier le port que sur `127.0.0.1`.
+
+Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question", valeur)` dans l'expérience, une phrase dans `PHRASES`. Ne jamais changer l'ordre ou les limites des colonnes d'une question déjà en ligne : créer une nouvelle question.
+
+## Ajouter une expérience
+
+1. Créer `experiences/<nom>.html` et `src/experiences/<nom>/main.ts` (Vite trouve la page tout seul).
+2. Appeler `mountChrome({ slug, title, notice })` pour la barre, la notice, le son et la langue.
+3. Ajouter l'entrée dans `EXPERIENCES` et son tiroir dans `DRAWERS` (`src/hub/catalog.ts`).
+
+Les textes français et anglais s'écrivent côte à côte : `t("français", "english")` dans le code, `data-en="…"` dans le HTML.
+
+## L'énigme et les surprises
+
+Tout est expliqué dans [SPOILERS.md](SPOILERS.md). Mieux vaut avoir ouvert le tiroir « Vrai » avant de le lire.
+
+## Lettres muettes : la prononciation
+
+`src/experiences/lettres-muettes/silence.ts` contient les règles, `exceptions.ts` les mots qu'elles ratent. Ce fichier est généré à partir de [Lexique 3.83](http://www.lexique.org) (Boris New et Christophe Pallier, CC BY-SA 4.0) et reste donc sous la même licence.
+
+```sh
+python3 tools/align_lexique.py Lexique383.tsv > aligned.txt
+node tools/find_exceptions.ts aligned.txt
+```

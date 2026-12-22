@@ -1,0 +1,191 @@
+/* A page of night sky: every visitor is a star, and one of them is golden. */
+.bar {
+  background: linear-gradient(var(--space) 78%, transparent);
+}
+
+.register {
+  width: min(62rem, 100%);
+  margin: 0 auto;
+  padding: calc(var(--bar-height) + clamp(2rem, 8vh, 5rem)) var(--gutter) 6rem;
+}
+
+.register-title {
+  font-size: clamp(2.5rem, 7vw, 4.6rem);
+  letter-spacing: -0.015em;
+}
+
+.register-lede {
+  max-width: 36rem;
+  margin-top: 1.2rem;
+  font-size: 1.15rem;
+  color: var(--dust);
+}
+
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.6rem;
+  font-size: 0.95rem;
+}
+
+.scale .star:not(.is-other) {
+  margin-left: 1rem;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 17rem 1fr;
+  gap: 1rem 3.5rem;
+  margin-top: clamp(3rem, 9vh, 5.5rem);
+}
+
+.entry h3 {
+  font-size: 1.65rem;
+}
+
+.entry-text p {
+  margin-top: 0.8rem;
+  color: var(--dust);
+}
+
+.entry-text .text-button {
+  display: inline-block;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0;
+  color: var(--sun);
+}
+
+.too-few {
+  align-self: center;
+  color: var(--dust);
+}
+
+.entry table {
+  width: 100%;
+  border-collapse: collapse;
+  align-self: start;
+}
+
+.entry tr:hover {
+  background: var(--abyss);
+}
+
+.entry th,
+.entry td {
+  padding: 0.42rem 0;
+  vertical-align: middle;
+}
+
+.entry th {
+  width: 13.5rem;
+  padding-right: 1rem;
+  text-align: left;
+  font-weight: 400;
+  font-size: 0.98rem;
+  line-height: 1.3;
+}
+
+.deeds th {
+  width: 16.5rem;
+}
+
+.is-yours th {
+  color: var(--starlight);
+  font-weight: 600;
+}
+
+.you {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  color: var(--sun);
+}
+
+.share {
+  width: 6.5rem;
+  text-align: right;
+  font-size: 0.98rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--dust);
+}
+
+.is-yours .share {
+  color: var(--starlight);
+}
+
+/* One tile per star. The row wraps nowhere: its length is the value. */
+.sky {
+  --tile: 0.62rem;
+  white-space: nowrap;
+  line-height: 0;
+}
+
+.stars {
+  display: inline-block;
+  height: 0.9rem;
+  width: calc(var(--stars) * var(--tile));
+  background: radial-gradient(circle at 50% 50%, #aab4ca 0.15rem, transparent 0.2rem) left center / var(--tile) 100% repeat-x;
+  vertical-align: middle;
+}
+
+.star {
+  display: inline-block;
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff0d0 0.1rem, var(--sun) 0.24rem, transparent 0.31rem);
+  box-shadow: 0 0 0.6rem rgb(255 201 120 / 0.7);
+  vertical-align: middle;
+}
+
+.star.is-other {
+  background: radial-gradient(circle, #aab4ca 0.15rem, transparent 0.2rem);
+  box-shadow: none;
+}
+
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-top: clamp(4rem, 12vh, 7rem);
+  padding-top: 2rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.leave p {
+  flex: 1 1 20rem;
+  max-width: 36rem;
+  color: var(--dust);
+}
+
+@media (max-width: 40rem) {
+  .bar-title {
+    display: none;
+  }
+}
+
+@media (max-width: 52rem) {
+  .entry {
+    grid-template-columns: 1fr;
+  }
+
+  .entry tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 0.45rem 0;
+  }
+
+  .entry th,
+  .entry td {
+    width: auto;
+    padding: 0.1rem 0;
+  }
+
+  .sky {
+    --tile: min(0.62rem, calc((100vw - 2 * var(--gutter)) / 37));
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-height: 1rem;
+  }
+}

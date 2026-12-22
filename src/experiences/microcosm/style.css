@@ -1,0 +1,170 @@
+:root {
+  --accent: var(--sun);
+}
+
+body {
+  overflow: hidden;
+}
+
+.stage {
+  cursor: none;
+}
+
+.panel {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  padding: 3rem var(--gutter) 1rem;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--space), transparent 8%) 45%);
+  pointer-events: none;
+}
+
+.panel > * {
+  pointer-events: auto;
+}
+
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.census {
+  font-size: 1rem;
+  color: var(--starlight);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+
+.speed {
+  display: flex;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.speed label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 2.6rem;
+  min-height: 2.4rem;
+  font: 400 0.85rem var(--mono);
+  color: var(--dust);
+  cursor: pointer;
+}
+
+.speed input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.speed label:has(:checked) {
+  color: var(--sun);
+  font-weight: 700;
+}
+
+.speed label:has(:focus-visible) {
+  outline: 2px solid var(--sun);
+}
+
+.text-button {
+  min-height: 2.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-color: color-mix(in oklab, var(--dust), transparent 45%);
+}
+
+.text-button:hover {
+  text-decoration-color: currentColor;
+}
+
+.stream {
+  display: block;
+  width: 100%;
+  height: clamp(3.5rem, 11vh, 6.5rem);
+  cursor: pointer;
+}
+
+.message {
+  position: fixed;
+  z-index: 3;
+  top: 22%;
+  left: 50%;
+  width: min(42rem, calc(100vw - 2 * var(--gutter)));
+  transform: translateX(-50%);
+  text-align: center;
+  font: 300 clamp(1.4rem, 3.2vw, 2.3rem) / 1.2 var(--display);
+  text-wrap: balance;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s;
+  text-shadow: 0 0 1.5rem var(--space), 0 0 0.4rem var(--space);
+}
+
+.message.is-visible {
+  opacity: 1;
+}
+
+.message em {
+  color: var(--sun);
+}
+
+.card {
+  position: fixed;
+  z-index: 5;
+  top: calc(var(--bar-height) + 1rem);
+  right: var(--gutter);
+  width: min(19rem, calc(100vw - 2 * var(--gutter)));
+  padding: 1rem 1.25rem 1.1rem;
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--space), transparent 10%);
+  border: 1px solid var(--hairline);
+}
+
+.card canvas {
+  display: block;
+  width: 100%;
+  height: 7.5rem;
+}
+
+.card h2 {
+  font-size: 1.35rem;
+  font-style: italic;
+}
+
+.card p {
+  margin-top: 0.4rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--dust);
+}
+
+.card .text-button {
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 40rem) {
+  .card {
+    top: calc(var(--bar-height) + 1.6rem);
+    padding: 0.6rem 1rem 0.7rem;
+  }
+
+  .card canvas {
+    height: 4.5rem;
+  }
+}

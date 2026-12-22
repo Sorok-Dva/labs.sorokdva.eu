@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Illusions visuelles, mesurez à l'œil</title>
+    <meta name="title-en" content="Visual illusions, measure by eye" />
+    <meta name="description" content="Réglez à l'œil, la machine mesure. Votre regard est très précis, jusqu'à ce qu'on ajoute le décor." />
+    <meta property="og:title" content="Illusions visuelles" />
+    <meta property="og:description" content="Vous réglez à l'œil, la machine mesure. Et pendant ce temps, autre chose se passe." />
+    <meta property="og:url" content="https://labs.sorokdva.eu/experiences/illusions-visuelles" />
+    <meta name="theme-color" content="#f3f1e9" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/illusions-visuelles/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <main class="exam" id="exam">
+      <h1 class="question" id="question" aria-live="polite"></h1>
+      <div class="answer">
+        <p class="crowd" id="crowd" aria-live="polite"></p>
+        <input type="range" id="slider" min="0" max="1000" value="500" aria-labelledby="question" />
+        <button type="button" class="button" id="confirm"></button>
+      </div>
+    </main>
+    <div class="before" id="before"></div>
+    <section class="result" id="result" hidden>
+      <div class="result-inner">
+        <h1 id="result-title"></h1>
+        <p id="result-text"></p>
+        <p class="crowd" id="result-crowd"></p>
+        <dl class="scores" id="scores"></dl>
+        <p id="result-page" hidden></p>
+        <div class="result-actions">
+          <button type="button" class="button" id="continue"></button>
+          <button type="button" class="button is-quiet" id="share" data-en="Share">Partager</button>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

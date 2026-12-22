@@ -1,0 +1,84 @@
+/* Everything glows on a dark ground: the flowers change colour at every floor, the interface does not. */
+:root {
+  --ground: #1b0614;
+  --ink: #fff3e4;
+  --ink-soft: #d9b3b0;
+  --accent: var(--ember);
+  --accent-ink: #1b0614;
+}
+
+body {
+  overflow: hidden;
+}
+
+.stage {
+  cursor: crosshair;
+}
+
+.has-flower .stage {
+  cursor: pointer;
+}
+
+.overlay {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Words pass over bright petals: they bring their own ground. */
+.narration {
+  top: 5.2rem;
+  right: 0;
+  left: 0;
+  width: fit-content;
+  margin-inline: auto;
+  transform: none;
+  max-width: min(40rem, calc(100% - 2 * var(--gutter)));
+  padding: 0.7rem 1.4rem;
+  border-radius: 1.4rem;
+  background: color-mix(in oklab, var(--ground), transparent 12%);
+  font-size: clamp(1.15rem, 2vw, 1.6rem);
+}
+
+.controls {
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 1rem var(--gutter) 1.25rem;
+  pointer-events: none;
+}
+
+.controls button {
+  pointer-events: auto;
+}
+
+.measure {
+  max-width: 30rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--ground), transparent 14%);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure:empty {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.actions .button.is-quiet {
+  background: color-mix(in oklab, var(--ground), transparent 14%);
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fractales vivantes, tirez un trait</title>
+    <meta name="title-en" content="Living fractals, draw a line" />
+    <meta name="description" content="Tirez un trait. Il devient un pétale, puis une fleur, puis toutes les fleurs qu'elle contient, et vous pouvez y tomber sans jamais toucher le fond." />
+    <meta property="og:title" content="Fractales vivantes" />
+    <meta property="og:description" content="Tirez un trait, puis tombez dedans." />
+    <meta property="og:url" content="https://labs.sorokdva.eu/experiences/fractales-vivantes" />
+    <meta name="theme-color" content="#1b0614" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/fractales-vivantes/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <canvas class="overlay" id="overlay" aria-hidden="true"></canvas>
+    <p class="narration" id="narration" role="status"></p>
+    <section class="controls">
+      <p class="measure" id="measure"></p>
+      <div class="actions">
+        <button type="button" class="button" id="random" data-en="Draw one for me">Tirer un trait à ma place</button>
+        <button type="button" class="button" id="dive" hidden></button>
+        <button type="button" class="button is-quiet" id="redraw" data-en="New line" hidden>Nouveau trait</button>
+        <button type="button" class="button is-quiet" id="save" data-en="Save the image" hidden>Garder l’image</button>
+        <button type="button" class="button is-quiet" id="share" data-en="Send my line" hidden>Envoyer mon trait</button>
+      </div>
+    </section>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Lettres muettes, écrivez une phrase</title>
+    <meta name="title-en" content="Silent letters, write a sentence in French" />
+    <meta name="description" content="Écrivez une phrase. Les lettres qui ne se prononcent pas tombent, les liaisons les repêchent, et quand vous vous taisez elles se parlent." />
+    <meta property="og:title" content="Lettres muettes" />
+    <meta property="og:description" content="Écrivez une phrase. Tout ce qui ne s'entend pas va tomber." />
+    <meta property="og:url" content="https://labs.sorokdva.eu/experiences/lettres-muettes" />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/lettres-muettes/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <textarea class="field" id="field" maxlength="130" lang="fr" spellcheck="false" autocomplete="off" autocapitalize="sentences" aria-label="Écrivez une phrase en français" data-en-label="Write a sentence in French"></textarea>
+    <p class="narration" id="narration" role="status"></p>
+    <section class="ledger" id="ledger-anchor">
+      <p id="count"></p>
+      <div>
+        <button type="button" class="text-button" id="example" data-en="Another sentence">Une autre phrase</button>
+        <button type="button" class="text-button" id="clear" data-en="Clear">Effacer</button>
+        <button type="button" class="text-button" id="share" data-en="Send this sentence">Envoyer cette phrase</button>
+      </div>
+    </section>
+  </body>
+</html>

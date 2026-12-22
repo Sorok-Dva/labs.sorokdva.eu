@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Swarm Intel, 1 500 poissons et un seul vous écoute</title>
+    <meta name="title-en" content="Swarm Intel, 1,500 fish and only one listens" />
+    <meta name="description" content="Combien de poissons faut-il convaincre pour que tout le banc vous suive ? Beaucoup moins que vous ne croyez." />
+    <meta property="og:title" content="Swarm Intel" />
+    <meta property="og:description" content="1 500 poissons. Un seul vous écoute. Combien en faut-il pour faire basculer les autres ?" />
+    <meta property="og:url" content="https://labs.sorokdva.eu/experiences/drone-swarm" />
+    <meta name="theme-color" content="#061326" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/drone-swarm/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <p class="narration" id="narration" role="status"></p>
+    <p class="tally" id="tally"></p>
+    <section class="verdict" id="verdict" hidden>
+      <h2 id="verdict-title"></h2>
+      <p id="verdict-text"></p>
+      <p class="crowd" id="verdict-crowd"></p>
+      <div class="verdict-actions">
+        <button type="button" class="button" id="again" data-en="Try with fewer">Essayer avec moins</button>
+        <button type="button" class="button is-quiet" id="share" data-en="Share">Partager</button>
+      </div>
+    </section>
+  </body>
+</html>

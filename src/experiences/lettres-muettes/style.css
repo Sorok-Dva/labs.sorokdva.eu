@@ -1,0 +1,60 @@
+:root {
+  --accent: var(--sun);
+}
+
+body {
+  overflow: hidden;
+}
+
+/* The real text field covers the sentence. What it holds is drawn by the canvas. */
+.field {
+  position: fixed;
+  z-index: 2;
+  inset: 4.5rem 0 38%;
+  width: 100%;
+  padding: 0 var(--gutter);
+  border: 0;
+  resize: none;
+  font-size: 1.5rem;
+  color: transparent;
+  caret-color: transparent;
+  background: none;
+  opacity: 0;
+  cursor: text;
+}
+
+.field::selection {
+  background: transparent;
+}
+
+.ledger {
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  min-height: 3.75rem;
+  padding: 0.35rem var(--gutter);
+  border-top: 1px solid var(--hairline);
+  background: var(--space);
+}
+
+.ledger p {
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.narration {
+  top: auto;
+  bottom: 38%;
+  font-size: clamp(1.1rem, 2.1vw, 1.5rem);
+  color: var(--dust);
+}
