@@ -32,6 +32,7 @@ En production, il faut Node 22.18 ou plus récent (ou `server/Dockerfile`) et un
 
 ```nginx
 location = /api/census {
+    access_log off;  # le registre promet de ne garder aucune adresse
     proxy_pass http://127.0.0.1:4242;
     proxy_set_header X-Real-IP $remote_addr;
     client_max_body_size 4k;
