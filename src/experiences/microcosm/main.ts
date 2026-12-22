@@ -10,10 +10,13 @@ import { playNoise, playTone } from "../../shared/sound.ts"
 import { tell } from "../../shared/standings.ts"
 import { drawShard, findShard, recordTrait, trail } from "../../shared/trail.ts"
 import { drawBody, drawPortrait } from "./anatomy.ts"
+import { openBestiary } from "./bestiary.ts"
 import { paintSpecimens } from "./card.ts"
+import { openCollection } from "./collection.ts"
 import type { Genome } from "./genome.ts"
+import { type Kind, kindOf, KINDS } from "./kinds.ts"
 import { LineageStream } from "./lineage.ts"
-import { type Creature, HUNTER_DIET, type Species, STEP, World } from "./world.ts"
+import { type Creature, ESTABLISHED, HUNTER_DIET, type Species, STEP, World } from "./world.ts"
 
 mountChrome({
   slug: "microcosm",
@@ -45,6 +48,7 @@ const streamCanvas = byId<HTMLCanvasElement>("stream")
 const message = byId("message")
 const census = byId("census")
 const card = byId("card")
+const bestiaryButton = byId<HTMLButtonElement>("bestiary")
 const portrait = byId<HTMLCanvasElement>("portrait")
 
 let size: CanvasSize = { width: 1, height: 1, ratio: 1 }
@@ -58,6 +62,11 @@ let highlighted: Species | null = null
 let zoom = 1
 let targetZoom = 1
 let streamedSamples = 0
+const collection = openCollection()
+/** Kinds met since the bestiary was last opened. */
+const fresh = new Set<string>()
+let latest: Kind | null = null
+let isReading = false
 const camera = { x: 0, y: 0 }
 const pointer = { x: 0, y: 0 }
 
@@ -85,6 +94,7 @@ function createWorld(): void {
   highlighted = null
   streamedSamples = 0
   zoom = targetZoom = 1
+  meet(world.species[0].founder, world.species[0])
   renderCard()
 }
 
@@ -131,6 +141,53 @@ function fullName(species: Species): string {
   return `${species.genus} ${species.epithet}`
 }
 
+/** Adds a creature to the bestiary. Tells its kind when nobody had seen it before. */
+function meet(genome: Genome, species: Species): Kind | null {
+  const kind = kindOf(genome)
+  const isNew = collection.meet(kind, genome, fullName(species), Date.now())
+  if (isNew) {
+    fresh.add(kind.id)
+    latest = kind
+  }
+  renderBestiaryButton()
+  return isNew ? kind : null
+}
+
+function renderBestiaryButton(): void {
+  bestiaryButton.textContent = t(`Bestiaire, ${collection.size} sur ${KINDS.length}`, `Bestiary, ${collection.size} of ${KINDS.length}`)
+  bestiaryButton.classList.toggle("is-fresh", fresh.size > 0)
+}
+
+function readBestiary(): void {
+  const alive = new Map<Kind, Creature[]>()
+  for (const creature of world.creatures) {
+    const kind = kindOf(creature.genome)
+    const others = alive.get(kind)
+    if (others) others.push(creature)
+    else alive.set(kind, [creature])
+  }
+  noteCrowds()
+  isReading = true
+  openBestiary({
+    collection,
+    fresh: new Set(fresh),
+    first: (selected && kindOf(selected.genome)) ?? latest ?? KINDS[0],
+    drop: {
+      countAlive: (kind) => alive.get(kind)?.length ?? 0,
+      // The one with the longest life ahead: nobody wants to follow a creature for two seconds.
+      follow: (kind) => select((alive.get(kind) ?? []).reduce<Creature | null>((best, one) => (best && best.lifespan - best.age > one.lifespan - one.age ? best : one), null)),
+    },
+    onClose: () => (isReading = false),
+  })
+  fresh.clear()
+  renderBestiaryButton()
+}
+
+/** The bestiary keeps the largest crowd ever seen for each kind. */
+function noteCrowds(): void {
+  collection.count(world.species.filter((species) => species.peak >= ESTABLISHED).map((species) => [kindOf(species.founder), species.peak]))
+}
+
 function describe(genome: Genome): string {
   const traits: string[] = []
   if (genome.diet > 0.6) traits.push(t("vit de la chasse", "lives by hunting"))
@@ -152,6 +209,7 @@ function renderCard(): void {
   if (!selected) return
   const { species, generation, children, prey, genome, dead } = selected
   byId("card-name").textContent = fullName(species)
+  byId("card-kind").textContent = kindOf(genome).name
   byId("card-traits").textContent = describe(genome)
   const facts = [t(`Génération ${generation}`, `Generation ${generation}`), t(`${children} ${children > 1 ? "enfants" : "enfant"}`, `${children} ${children === 1 ? "child" : "children"}`)]
   if (prey) facts.push(t(`${prey} ${prey > 1 ? "proies" : "proie"}`, `${prey} prey`))
@@ -177,6 +235,10 @@ function drawCardPortrait(time: number): void {
 function select(creature: Creature | null): void {
   selected = creature
   highlighted = null
+  if (creature) {
+    const kind = meet(creature.genome, creature.species)
+    if (kind) announce(t("Nouvelle au bestiaire :", "New in the bestiary:"), kind.name)
+  }
   targetZoom = creature ? Math.max(targetZoom, 2.4) : 1
   renderCard()
 }
@@ -195,7 +257,12 @@ function tellExtinctions(): void {
 function handleEvents(): void {
   for (const event of world.events) {
     if (event.kind === "species") {
-      announce(t("Nouvelle espèce :", "New species:"), fullName(event.species))
+      const kind = meet(event.species.founder, event.species)
+      collection.settle(kindOf(event.species.founder))
+      // The first ancestor needs no introduction.
+      if (!event.species.parent) continue
+      if (kind) announce(t("Nouvelle au bestiaire :", "New in the bestiary:"), kind.name)
+      else announce(t("Nouvelle espèce :", "New species:"), fullName(event.species))
       playTone({ frequency: 320 + event.species.founder.hue * 500, duration: 0.7, gain: 0.07, type: "triangle" })
     } else if (event.kind === "extinction") {
       announce(t("Éteinte :", "Extinct:"), fullName(event.species), 3)
@@ -317,6 +384,8 @@ function drawOrphan(dt: number, time: number): void {
 }
 
 function frame(dt: number, time: number): void {
+  // The drop waits while the visitor reads.
+  if (isReading) return
   // Until the visitor takes the light, it drifts on its own.
   if (!touched) {
     world.lamp.x = world.width / 2 + Math.cos(time * 0.13) * world.width * 0.12
@@ -462,7 +531,10 @@ function bindControls(): void {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="speed"]')) {
     input.addEventListener("change", () => (speed = Number(input.value)))
   }
+  bestiaryButton.addEventListener("click", readBestiary)
+  addEventListener("pagehide", noteCrowds)
   byId("restart").addEventListener("click", () => {
+    noteCrowds()
     createWorld()
     announce(t("Un nouvel ancêtre, les mêmes règles. Rien ne se passera pareil.", "A new ancestor, the same rules. Nothing will turn out the same."))
   })
@@ -479,5 +551,5 @@ fitCanvas(canvas, (next) => {
 fitCanvas(streamCanvas, () => world && stream.draw(world, highlighted))
 bindControls()
 announce(t("Voici le premier. Vous êtes son soleil : déplacez la lumière.", "Here is the first one. You are its sun: move the light."), "", 6)
-if (import.meta.env.DEV) Object.assign(window, { lab: { get world() { return world }, run: (seconds: number) => { for (let i = 0; i < seconds / STEP; i++) world.step() }, select } })
+if (import.meta.env.DEV) Object.assign(window, { lab: { collection, get world() { return world }, run: (seconds: number) => { for (let i = 0; i < seconds / STEP; i++) world.step() }, select } })
 startLoop(frame)

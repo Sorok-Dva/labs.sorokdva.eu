@@ -43,7 +43,7 @@ export function geneticDistance(a: Genome, b: Genome): number {
   return Math.sqrt(sum)
 }
 
-const STEMS = ["Vibr", "Lum", "Hydr", "Cili", "Noct", "Spir", "Vol", "Rot", "Stell", "Umbr", "Gemm", "Fil", "Orb", "Pelag", "Tard", "Cor", "Dent", "Aur", "Nebul", "Vag"]
+const STEMS = ["Vibr", "Lum", "Hydr", "Cili", "Noct", "Spir", "Vol", "Rot", "Stell", "Umbr", "Gemm", "Fil", "Orb", "Pelag", "Tard", "Cor", "Dent", "Aur", "Nebul", "Vagr"]
 const GENUS_ENDINGS = ["ella", "ium", "aria", "oides", "ina", "opsis", "ula", "omonas"]
 const TRAIT_EPITHETS: { test: (genome: Genome) => boolean; words: string[] }[] = [
   { test: (g) => g.diet > 0.62, words: ["vorax", "ferox", "rapax", "atrox"] },

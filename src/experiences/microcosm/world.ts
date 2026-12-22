@@ -10,7 +10,7 @@ const MAX_POPULATION = 380
 const BITE_COST = 2.6
 const AMBIENT_LIGHT = 0.16
 const LAMP_RADIUS = 235
-/** A species is announced once this many of its members are alive together. */
+/** A species has settled once this many of its members are alive together. */
 export const ESTABLISHED = 6
 const NEW_SPECIES_DISTANCE = 0.34
 const NEW_GENUS_DISTANCE = 0.62
@@ -168,7 +168,7 @@ export class World {
     species.population++
     if (species.population > species.peak) {
       species.peak = species.population
-      if (species.peak === ESTABLISHED && species.parent) this.events.push({ kind: "species", species })
+      if (species.peak === ESTABLISHED) this.events.push({ kind: "species", species })
     }
     return creature
   }

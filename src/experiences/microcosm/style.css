@@ -93,6 +93,10 @@ body {
   text-decoration-color: currentColor;
 }
 
+.text-button.is-fresh {
+  color: var(--sun);
+}
+
 .stream {
   display: block;
   width: 100%;
@@ -152,6 +156,11 @@ body {
   font-size: 0.95rem;
   line-height: 1.45;
   color: var(--dust);
+}
+
+.card .card-kind {
+  margin-top: 0;
+  color: var(--sun);
 }
 
 .card .text-button {
