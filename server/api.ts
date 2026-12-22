@@ -1,10 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { isQuestion, type Move, QUESTIONS } from "../src/shared/census.ts"
+import { isIPv6 } from "node:net"
+import { isQuestion, type Move, QUESTIONS, TICKET } from "../src/shared/census.ts"
 import type { CensusStore } from "./store.ts"
 
 export const CENSUS_PATH = "/api/census"
-const MAX_BODY = 4096
+export const MAX_BODY = 4096
 const MAX_POSTS_PER_MINUTE = 40
+/** Networks allowed to write during the same minute. Bounds the memory and the load, whatever the number of addresses. */
+const MAX_NETWORKS = 2000
 
 function isColumn(value: unknown, size: number): value is number | null {
   return value === null || (Number.isInteger(value) && (value as number) >= 0 && (value as number) < size)
@@ -23,17 +26,28 @@ export function parseMoves(text: string): Move[] | null {
   const seen = new Set<string>()
   const valid: Move[] = []
   for (const move of moves) {
-    const { question, from = null, to = null } = (move ?? {}) as Record<string, unknown>
+    const { question, to = null, ticket } = (move ?? {}) as Record<string, unknown>
     if (!isQuestion(question) || seen.has(question)) return null
-    const { size } = QUESTIONS[question]
-    if (!isColumn(from, size) || !isColumn(to, size) || from === to) return null
+    if (!isColumn(to, QUESTIONS[question].size) || typeof ticket !== "string" || !TICKET.test(ticket)) return null
     seen.add(question)
-    valid.push({ question, from, to })
+    valid.push({ question, to, ticket })
   }
   return valid
 }
 
-/** Addresses are only used here, in memory, and forgotten every minute. */
+/** One IPv6 subscriber owns a whole /64, so only the network counts. */
+export function networkOf(address: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)
+  if (mapped) return mapped[1]
+  if (!isIPv6(address)) return address
+  const [head, tail] = address.split("%")[0].split("::")
+  const start = head ? head.split(":") : []
+  const end = tail ? tail.split(":") : []
+  const groups = tail === undefined ? start : [...start, ...Array.from({ length: Math.max(0, 8 - start.length - end.length) }, () => "0"), ...end]
+  return groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16)).join(":")
+}
+
+/** Networks are only used here, in memory, and forgotten every minute. */
 class Throttle {
   private readonly counts = new Map<string, number>()
   private windowStart = 0
@@ -44,8 +58,10 @@ class Throttle {
       this.counts.clear()
       this.windowStart = now
     }
-    const count = (this.counts.get(address) ?? 0) + 1
-    this.counts.set(address, count)
+    const network = networkOf(address)
+    const count = (this.counts.get(network) ?? 0) + 1
+    if (count === 1 && this.counts.size >= MAX_NETWORKS) return false
+    this.counts.set(network, count)
     return count <= MAX_POSTS_PER_MINUTE
   }
 }
@@ -97,6 +113,7 @@ export function createCensusApi(store: CensusStore): CensusApi {
     }
     const moves = parseMoves(text)
     if (!moves) return send(400, { error: "Réponse illisible." })
+    if (store.isFull && moves.some(({ to }) => to !== null)) return send(503, { error: "Le registre est plein." })
     store.apply(moves)
     return send(200, store.read())
   }

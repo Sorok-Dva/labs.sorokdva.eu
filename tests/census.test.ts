@@ -5,9 +5,12 @@ import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { createCensusApi, parseMoves } from "../server/api.ts"
+import { createCensusApi, MAX_BODY, networkOf, parseMoves } from "../server/api.ts"
 import { CensusStore } from "../server/store.ts"
 import { type Census, columnOf, QUESTIONS, standingOf } from "../src/shared/census.ts"
+
+const mine = "a1".repeat(16)
+const theirs = "b2".repeat(16)
 
 test("puts every answer in the right column", () => {
   assert.equal(columnOf("fractal-petals", 5), 0)
@@ -32,13 +35,13 @@ test("refuses anything that is not a proper move", () => {
   refuse("{")
   refuse("null")
   refuse({ moves: [] })
-  refuse({ moves: [{ question: "__proto__", to: 0 }] })
-  refuse({ moves: [{ question: "constructor", to: 0 }] })
-  refuse({ moves: [{ question: "stillness", to: 99 }] })
-  refuse({ moves: [{ question: "stillness", to: 1.5 }] })
-  refuse({ moves: [{ question: "stillness", from: 1, to: 1 }] })
-  refuse({ moves: [{ question: "visit", to: 0 }, { question: "visit", to: 0 }] })
-  assert.deepEqual(parseMoves('{"moves":[{"question":"stillness","from":0,"to":2}]}'), [{ question: "stillness", from: 0, to: 2 }])
+  refuse({ moves: [{ question: "__proto__", to: 0, ticket: mine }] })
+  refuse({ moves: [{ question: "constructor", to: 0, ticket: mine }] })
+  refuse({ moves: [{ question: "stillness", to: 99, ticket: mine }] })
+  refuse({ moves: [{ question: "stillness", to: 1.5, ticket: mine }] })
+  refuse({ moves: [{ question: "visit", to: 0, ticket: mine }, { question: "visit", to: 0, ticket: mine }] })
+  for (const ticket of [undefined, null, 7, "", mine.toUpperCase(), `${mine}0`]) refuse({ moves: [{ question: "stillness", from: 0, to: null, ticket }] })
+  assert.deepEqual(parseMoves(JSON.stringify({ moves: [{ question: "stillness", to: 2, ticket: mine }] })), [{ question: "stillness", to: 2, ticket: mine }])
 })
 
 test("counts, moves and forgets over HTTP, and survives a restart", async () => {
@@ -50,17 +53,19 @@ test("counts, moves and forgets over HTTP, and survives a restart", async () => 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const post = (body: string, headers: Record<string, string> = {}) => fetch(`${base}/api/census`, { method: "POST", body, headers: { "content-type": "application/json", ...headers } })
-  const move = (from: number | null, to: number | null) => post(JSON.stringify({ moves: [{ question: "stillness", from, to }] }))
+  const move = (ticket: string, to: number | null) => post(JSON.stringify({ moves: [{ question: "stillness", to, ticket }] }))
   try {
-    await move(null, 0)
-    await move(null, 0)
-    await move(0, 3)
+    await move(theirs, 0)
+    await move(mine, 0)
+    await move(mine, 3)
+    await move(mine, 3)
     let census = (await (await fetch(`${base}/api/census`)).json()) as Census
-    assert.deepEqual(census.tallies.stillness, [1, 0, 0, 1, 0, 0, 0, 0, 0, 0])
-    await move(3, null)
-    await move(5, null)
+    assert.deepEqual(census.tallies.stillness, [1, 0, 0, 1, 0, 0, 0, 0, 0, 0], "sending twice counts once")
+    await move(mine, null)
+    await move(mine, null)
+    await move("c3".repeat(16), null)
     census = (await (await fetch(`${base}/api/census`)).json()) as Census
-    assert.deepEqual(census.tallies.stillness, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "a column never goes below zero")
+    assert.deepEqual(census.tallies.stillness, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "nobody can withdraw somebody else")
 
     assert.equal((await fetch(`${base}/elsewhere`)).status, 404)
     assert.equal((await fetch(`${base}/api/census`, { method: "DELETE" })).status, 405)
@@ -82,4 +87,35 @@ test("counts, moves and forgets over HTTP, and survives a restart", async () => 
     store.close()
     rmSync(folder, { recursive: true })
   }
+})
+
+test("a receipt only works for the question it was given for", () => {
+  const store = new CensusStore(":memory:")
+  store.apply([{ question: "visit", to: 0, ticket: mine }, { question: "stillness", to: 2, ticket: mine }])
+  store.apply([{ question: "visit", to: null, ticket: mine }])
+  assert.deepEqual(store.read().tallies, { visit: [0], stillness: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0] })
+  store.close()
+})
+
+test("a full register still lets people leave", () => {
+  const store = new CensusStore(":memory:", 1)
+  store.apply([{ question: "visit", to: 0, ticket: mine }])
+  assert.equal(store.isFull, true)
+  store.apply([{ question: "visit", to: null, ticket: mine }])
+  assert.equal(store.isFull, false)
+  store.close()
+})
+
+test("throttles networks, not addresses", () => {
+  assert.equal(networkOf("::ffff:203.0.113.9"), "203.0.113.9")
+  assert.equal(networkOf("203.0.113.9"), "203.0.113.9")
+  assert.equal(networkOf("2001:db8:1:2::1"), networkOf("2001:db8:1:2:aaaa:bbbb:cccc:dddd"))
+  assert.equal(networkOf("2001:db8::1"), "2001:db8:0:0")
+  assert.notEqual(networkOf("2001:db8:1:2::1"), networkOf("2001:db8:1:3::1"))
+  assert.equal(networkOf("::1"), "0:0:0:0")
+})
+
+test("answers to every question fit in one request", () => {
+  const moves = Object.entries(QUESTIONS).map(([question, { size }]) => ({ question, to: size - 1, ticket: mine }))
+  assert.ok(JSON.stringify({ moves }).length < MAX_BODY)
 })

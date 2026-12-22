@@ -15,7 +15,7 @@ npm run census    # le serveur du registre, en production
 
 ## Le registre (statistiques de la communauté)
 
-Le serveur ne garde que des histogrammes : « un trait de plus à sept pétales ». Pas d'identifiant, pas de cookie, pas d'adresse, pas de date par réponse. C'est le navigateur qui retient dans quelle colonne il se trouve (`localStorage`, `labs:census`) et qui demande à changer de colonne ; il peut aussi se retirer, depuis `/registre/`.
+Le serveur ne publie que des histogrammes : « un trait de plus à sept pétales ». Pour chaque réponse, il garde sa colonne et l'empreinte d'un reçu tiré au hasard par le navigateur. Pas de compte, pas de cookie, pas d'adresse, pas de date par réponse, et rien ne relie deux réponses du même visiteur. Les reçus restent dans le navigateur (`localStorage`, `labs:census`) : sans eux, personne ne peut déplacer ou retirer une réponse. Le visiteur peut tout reprendre depuis `/registre/`.
 
 | Fichier | Rôle |
 | --- | --- |
@@ -24,7 +24,7 @@ Le serveur ne garde que des histogrammes : « un trait de plus à sept pétales 
 | `src/shared/standings.ts` | Les phrases (« 12 % des visiteurs ont fait pareil ») |
 | `server/` | Le serveur : Node seul, sans dépendance, données dans un fichier SQLite |
 
-Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, le site fonctionne normalement et n'affiche aucune comparaison. Il n'y a pas de compte, donc rien n'empêche quelqu'un d'obstiné de fausser les chiffres : le serveur limite seulement à 40 envois par minute et par adresse, gardée en mémoire une minute.
+Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, le site fonctionne normalement et n'affiche aucune comparaison. Il n'y a pas de compte, donc quelqu'un d'obstiné peut toujours gonfler les chiffres, mais pas effacer les réponses des autres. Le serveur limite à 40 envois par minute et par réseau (un /64 en IPv6), gardé en mémoire une minute.
 
 En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`).
 

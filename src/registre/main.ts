@@ -15,8 +15,8 @@ mountChrome({
       "The cabinet counts gestures, not people. When you answer a question without knowing it, a column grows by one: “one more line with seven petals”. That is all that is sent and all that is kept.",
     ),
     t(
-      "Aucun identifiant, aucun cookie, aucune adresse. Votre navigateur retient lui-même dans quelle colonne vous êtes, pour vous déplacer si vous faites mieux.",
-      "No identifier, no cookie, no address. Your own browser remembers which column you stand in, so that it can move you if you do better.",
+      "Aucun nom, aucun cookie, aucune adresse. Chaque réponse a son propre reçu, tiré au hasard et gardé par votre navigateur : lui seul peut la déplacer ou la retirer, et rien ne relie vos réponses entre elles.",
+      "No name, no cookie, no address. Each answer has its own random receipt, kept by your browser: nothing else can move or withdraw it, and nothing links your answers together.",
     ),
     t(
       `Une comparaison ne s’affiche qu’à partir de ${MIN_OTHERS} autres personnes.`,

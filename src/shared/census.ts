@@ -67,12 +67,16 @@ export function columnOf(id: QuestionId, value: number | string): number {
   return column < 0 ? edges!.length : column
 }
 
-/** A visitor joins a column, changes column, or leaves. */
+/** An answer joins a column, changes column, or leaves. Only the browser that gave it holds its receipt. */
 export interface Move {
   question: QuestionId
-  from: number | null
+  /** Null to leave. */
   to: number | null
+  /** 128 random bits, different for every answer. */
+  ticket: string
 }
+
+export const TICKET = /^[0-9a-f]{32}$/
 
 export interface Census {
   /** First day of counting, as YYYY-MM-DD. */

@@ -1,4 +1,4 @@
-import { type Census, columnOf, type Move, type QuestionId, QUESTIONS, type Standing, standingOf } from "./census.ts"
+import { type Census, columnOf, type Move, type QuestionId, QUESTIONS, type Standing, standingOf, TICKET } from "./census.ts"
 
 /**
  * The visitor's side of the census. This browser remembers which column it stands in,
@@ -9,6 +9,7 @@ const ENDPOINT = "/api/census"
 const FRESH_FOR = 60_000
 
 type Columns = Partial<Record<QuestionId, number>>
+type Tickets = Partial<Record<QuestionId, string>>
 
 interface Ledger {
   isOff: boolean
@@ -16,6 +17,8 @@ interface Ledger {
   answers: Columns
   /** Column in which the server has counted this browser. */
   counted: Columns
+  /** Receipts of the answers sent. Nobody else can move or withdraw them. */
+  tickets: Tickets
 }
 
 // Automated browsers are not visitors.
@@ -30,13 +33,28 @@ function cleanColumns(columns: unknown): Columns {
   return clean
 }
 
-let fallback: Ledger = { isOff: false, answers: {}, counted: {} }
+function cleanTickets(tickets: unknown): Tickets {
+  if (typeof tickets !== "object" || !tickets) return {}
+  return Object.fromEntries(Object.entries(tickets).filter(([id, ticket]) => Object.hasOwn(QUESTIONS, id) && typeof ticket === "string" && TICKET.test(ticket)))
+}
+
+function createTicket(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+let fallback: Ledger = { isOff: false, answers: {}, counted: {}, tickets: {} }
 
 /** Always read again: another tab may have answered in the meantime. */
 function readLedger(): Ledger {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<Ledger> | null
-    if (stored) return { isOff: stored.isOff === true, answers: cleanColumns(stored.answers), counted: cleanColumns(stored.counted) }
+    if (stored) {
+      const tickets = cleanTickets(stored.tickets)
+      const counted = cleanColumns(stored.counted)
+      // The first hours of the register had no receipts: those answers are simply sent again.
+      for (const id of Object.keys(counted) as QuestionId[]) if (!tickets[id]) delete counted[id]
+      return { isOff: stored.isOff === true, answers: cleanColumns(stored.answers), counted, tickets }
+    }
   } catch {
     // Storage can be blocked: the ledger then lasts as long as the page.
   }
@@ -71,19 +89,24 @@ async function request(moves?: Move[]): Promise<boolean> {
 }
 
 async function send(): Promise<void> {
+  if (isRobot) return
   const ledger = readLedger()
   const goal = ledger.isOff ? {} : ledger.answers
-  const before = { ...ledger.counted }
+  const tickets: Tickets = { ...ledger.tickets }
   const moves: Move[] = []
   for (const question of Object.keys(QUESTIONS) as QuestionId[]) {
-    const from = before[question] ?? null
     const to = goal[question] ?? null
-    if (from !== to) moves.push({ question, from, to })
+    const ticket = tickets[question]
+    // A receipt without a count is an answer whose confirmation never came back.
+    if (to === null ? !ticket : ledger.counted[question] === to) continue
+    moves.push({ question, to, ticket: (tickets[question] ??= createTicket()) })
   }
-  if (!moves.length || isRobot) return
-  // Written first: if the page closes halfway, losing an answer is better than counting it twice.
-  writeLedger({ ...ledger, counted: { ...goal } })
-  if (!(await request(moves))) writeLedger({ ...readLedger(), counted: before })
+  if (!moves.length) return
+  // Receipts are written first: if the page closes halfway, sending the same ones again counts nothing twice.
+  writeLedger({ ...ledger, tickets })
+  if (!(await request(moves))) return
+  const kept = Object.fromEntries(Object.entries(tickets).filter(([id]) => goal[id as QuestionId] !== undefined))
+  writeLedger({ ...readLedger(), counted: { ...goal }, tickets: kept })
 }
 
 function flush(): Promise<void> {
