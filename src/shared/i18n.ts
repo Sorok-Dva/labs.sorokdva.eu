@@ -32,6 +32,11 @@ export function formatNumber(value: number, digits = 0): string {
   })
 }
 
+/** A day written as YYYY-MM-DD, in full. */
+export function formatDay(day: string): string {
+  return new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))
+}
+
 /** A span of time in its most natural unit, from seconds to years. */
 export function formatDuration(seconds: number): string {
   const units: [limit: number, size: number, fr: string, en: string][] = [

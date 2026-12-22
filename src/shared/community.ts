@@ -22,7 +22,7 @@ interface Ledger {
 }
 
 // Automated browsers are not visitors.
-const isRobot = navigator.webdriver === true
+export const isRobot = navigator.webdriver === true
 
 function cleanColumns(columns: unknown): Columns {
   const clean: Columns = {}
@@ -38,7 +38,7 @@ function cleanTickets(tickets: unknown): Tickets {
   return Object.fromEntries(Object.entries(tickets).filter(([id, ticket]) => Object.hasOwn(QUESTIONS, id) && typeof ticket === "string" && TICKET.test(ticket)))
 }
 
-function createTicket(): string {
+export function createTicket(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 

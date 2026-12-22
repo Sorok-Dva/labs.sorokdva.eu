@@ -1,13 +1,16 @@
 import "../shared/base.css"
 import "./hub.css"
 import * as THREE from "three"
+import { describeCrowd, describeTotal } from "../shared/attendance.ts"
+import type { Place } from "../shared/census.ts"
 import { countVisitor, readCensus, record, recordOnce } from "../shared/community.ts"
 import { createLangSwitch, createSoundToggle } from "../shared/chrome.ts"
-import { localizeDocument, t } from "../shared/i18n.ts"
+import { formatNumber, localizeDocument, t } from "../shared/i18n.ts"
 import { fitCanvas, reducedMotion, startLoop } from "../shared/loop.ts"
 import { damping, lerp } from "../shared/math.ts"
 import { occasionOn } from "../shared/occasions.ts"
 import { setAwayTitle } from "../shared/page.ts"
+import { attend } from "../shared/presence.ts"
 import { playNoise, playTone } from "../shared/sound.ts"
 import { SHARD_IDS, trail } from "../shared/trail.ts"
 import { CABINET_SIZE, createCabinet, type Drawer, drawerOf } from "./cabinet.ts"
@@ -57,7 +60,9 @@ function buildIndex(): Map<string, HTMLLIElement> {
     const link = document.createElement("a")
     link.href = experience.path
     const title = document.createElement("h2")
-    title.textContent = experience.title
+    const inside = document.createElement("small")
+    inside.className = "inside"
+    title.append(experience.title, " ", inside)
     const line = document.createElement("p")
     const enter = document.createElement("span")
     enter.className = "enter"
@@ -72,6 +77,24 @@ function buildIndex(): Map<string, HTMLLIElement> {
 }
 
 const indexItems = buildIndex()
+
+attend("cabinet", (attendance, isPresent) => {
+  const crowd = byId("crowd")
+  const lines = [describeCrowd(attendance, isPresent), describeTotal(attendance)].filter(Boolean)
+  crowd.replaceChildren(
+    ...lines.map((text) => {
+      const line = document.createElement("span")
+      line.textContent = `${text} `
+      return line
+    }),
+  )
+  crowd.hidden = !lines.length
+  for (const [id, item] of indexItems) {
+    const count = attendance.here[id as Place] ?? 0
+    item.classList.toggle("is-inhabited", count > 0)
+    item.querySelector(".inside")!.textContent = count ? t(`${formatNumber(count)} à l’intérieur`, `${formatNumber(count)} inside`) : ""
+  }
+})
 
 function createEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const scene = new THREE.Scene()

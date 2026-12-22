@@ -1,12 +1,15 @@
 import "./base.css"
 import { addressIn } from "./address.ts"
+import { describeCompany } from "./attendance.ts"
+import type { Place } from "./census.ts"
 import { countVisitor } from "./community.ts"
 import { lang, localizeDocument, setLang, t } from "./i18n.ts"
+import { attend } from "./presence.ts"
 import { isSoundOn, onSoundChange, setSound } from "./sound.ts"
 
 export interface ChromeOptions {
   /** Drawer to show open when the visitor goes back to the cabinet. */
-  slug: string
+  slug: Place
   title: string
   /** Paragraphs of the notice, in the current language. */
   notice: string[]
@@ -57,9 +60,13 @@ export function mountChrome(options: ChromeOptions): void {
   back.innerHTML = `<b>[42]</b><span>${t("Cabinet", "Cabinet")}</span>`
   back.ariaLabel = t("Refermer le tiroir et revenir au cabinet", "Close the drawer and go back to the cabinet")
 
-  const title = document.createElement("h1")
+  const title = document.createElement("div")
   title.className = "bar-title"
-  title.textContent = options.title
+  const name = document.createElement("h1")
+  name.textContent = options.title
+  const company = document.createElement("p")
+  title.append(name, company)
+  attend(options.slug, (attendance, isPresent) => (company.textContent = describeCompany(attendance, options.slug, isPresent)))
 
   const notice = document.createElement("dialog")
   notice.className = "notice"
