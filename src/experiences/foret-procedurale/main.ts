@@ -1,12 +1,14 @@
-import { mountChrome, shareText } from "../../shared/chrome.ts"
+import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import * as THREE from "three"
 import { formatDuration, t } from "../../shared/i18n.ts"
-import { fitCanvas, startLoop } from "../../shared/loop.ts"
+import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp } from "../../shared/math.ts"
 import { type Occasion, occasionOn } from "../../shared/occasions.ts"
 import { byId, Narrator, setAwayTitle } from "../../shared/page.ts"
+import { drawCover, type Format } from "../../shared/postcard.ts"
 import { createRandom, pick, randomSeed } from "../../shared/random.ts"
+import { offerShare } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
 import { tell } from "../../shared/standings.ts"
 import { findShard, recordTrait, trail } from "../../shared/trail.ts"
@@ -103,6 +105,7 @@ const wonders = new Wonders(forest)
 const overgrowth = new Overgrowth()
 /** Seconds during which nothing the visitor does can break the spell: coming back always starts with a gesture. */
 const SPELL: Record<Rendezvous, number> = { seconds: 0, minutes: 16, hours: 14, years: 26 }
+let size: CanvasSize = { width: 1, height: 1, ratio: 1 }
 let event: { id: Rendezvous; age: number } | null = null
 let occasion: Occasion | null = null
 let occasionTimer = 0
@@ -232,6 +235,36 @@ function openLastPage(): void {
   dialog.showModal()
 }
 
+const PHOTO_SIZES: Record<Format, [number, number]> = { post: [1080, 1350], story: [1080, 1920], link: [1200, 630] }
+type Photo = Record<Exclude<Format, "link">, HTMLCanvasElement>
+/** The forest as it stood when the visitor last kept still the longest: reaching for a button is enough to scare it. */
+let photo: Photo | null = null
+
+function develop(format: Format): HTMLCanvasElement {
+  const [width, height] = PHOTO_SIZES[format]
+  const time = clock
+  renderer.setPixelRatio(1)
+  renderer.setSize(width, height, false)
+  forest.resize(width / height, 2)
+  forest.update(0, time, { ...state, gather: 0 }, true)
+  renderer.render(forest.scene, forest.camera)
+  const copy = document.createElement("canvas")
+  copy.width = width
+  copy.height = height
+  copy.getContext("2d")!.drawImage(canvas, 0, 0)
+  return copy
+}
+
+function photograph(): Photo {
+  const taken = { post: develop("post"), story: develop("story") }
+  renderer.setPixelRatio(size.ratio)
+  renderer.setSize(size.width, size.height, false)
+  forest.resize(size.width / size.height, size.ratio)
+  forest.update(0, clock, state, true)
+  renderer.render(forest.scene, forest.camera)
+  return taken
+}
+
 function disturb(amount: number): void {
   const now = Date.now()
   // The gesture that brings the visitor back must not erase the wait before it has been counted.
@@ -239,7 +272,10 @@ function disturb(amount: number): void {
   const waited = patience.waited(now)
   patience.gesture(now)
   state.stillness = 0
-  if (waited > 8) bestStillness = Math.max(bestStillness, waited)
+  if (waited > 8 && waited > bestStillness) {
+    bestStillness = waited
+    photo = photograph()
+  }
   if (!isSpellbound() && occasion !== "birthday") agitation = Math.min(1.6, agitation + amount)
   if (waited > 5) {
     const held = Math.round(waited)
@@ -306,15 +342,28 @@ byId("another").addEventListener("click", () => {
   location.href = location.pathname
 })
 addEventListener("pagehide", remember)
-byId("share").addEventListener("click", async (event) => {
-  const button = event.currentTarget as HTMLButtonElement
-  const feedback = await shareText(t(`${forestName}. Ne bougez plus.`, `${forestName}. Do not move.`), `${location.pathname}?graine=${seed}`)
-  if (feedback) button.textContent = feedback
+offerShare(byId("share"), ({ compare }) => {
+  const shown = photo ?? photograph()
+  const duration = formatDuration(bestStillness)
+  return {
+    file: "foret-procedurale",
+    text: t(`${forestName}. Ne bougez plus.`, `${forestName}. Do not move.`),
+    path: `${location.pathname}?graine=${seed}`,
+    card: {
+      title: t("Forêt procédurale", "Procedural forest"),
+      headline: photo ? t(`Je n’ai pas bougé pendant ${duration}.`, `I did not move for ${duration}.`) : t("J’ai trouvé une forêt qui attend que je parte.", "I found a forest that is waiting for me to leave."),
+      facts: [{ value: forestName, label: photo ? t("Voilà ce qui a poussé pendant ce temps-là.", "This is what grew in the meantime.") : t("Elle ne pousse que si personne ne bouge.", "It only grows while nobody moves.") }],
+      crowd: compare("stillness"),
+      colors: { ground: "#0b0d16", ink: "#f3f1e9", soft: "#cfc7bf", accent: "#ffc978" },
+      veil: 0.94,
+      paint: (surface, { format, width, height }) => drawCover(surface, format === "link" ? develop("link") : shown[format], { x: 0, y: 0, width, height }),
+    },
+  }
 })
 
-let pixelRatio = 1
-fitCanvas(canvas, ({ width, height, ratio }) => {
-  pixelRatio = ratio
+fitCanvas(canvas, (next) => {
+  size = next
+  const { width, height, ratio } = next
   renderer.setPixelRatio(ratio)
   renderer.setSize(width, height, false)
   forest.resize(width / height, ratio)
@@ -370,7 +419,7 @@ startLoop((dt, time) => {
   state.age = lerp(state.age, isAged ? 1 : 0, damping(0.5, dt))
 
   forest.update(dt, time, state, isAged || trail.found.includes("foret-procedurale"))
-  wonders.update(dt, time, forest.warmth, pixelRatio)
+  wonders.update(dt, time, forest.warmth, size.ratio)
   overgrowth.update(dt)
   ambience.update(dt, state.calm, agitation, state.stillness > 33)
   narrator.update(dt)

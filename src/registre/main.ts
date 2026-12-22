@@ -3,7 +3,10 @@ import { mountChrome } from "../shared/chrome.ts"
 import "./style.css"
 import { answerTo, isCounted, readCensus, setCounted, standing } from "../shared/community.ts"
 import { formatNumber, lang, t } from "../shared/i18n.ts"
+import { gatherStars, paintConstellation } from "../shared/constellation.ts"
 import { byId, setAwayTitle } from "../shared/page.ts"
+import { NIGHT } from "../shared/postcard.ts"
+import { offerShare } from "../shared/share.ts"
 import { columnLabels, DEED_TEXTS, deedShare, describe, percent, visitorCount } from "../shared/standings.ts"
 
 mountChrome({
@@ -194,6 +197,19 @@ byId("leave-button").addEventListener("click", async (event) => {
   await setCounted(!isCounted())
   await render()
   button.disabled = false
+})
+
+// A single star does not make a constellation.
+byId("share").hidden = gatherStars(null).length < 2
+offerShare(byId("share"), ({ census }) => {
+  const stars = gatherStars(census)
+  const headline = t("Ma constellation au cabinet.", "My constellation in the cabinet.")
+  return {
+    file: "constellation",
+    text: t("Voilà ce que j’ai fait dans un cabinet de curiosités numériques.", "Here is what I did in a cabinet of digital curiosities."),
+    path: "/",
+    card: { title: t("Le registre", "The register"), headline, facts: [], colors: NIGHT, paint: (surface, view) => paintConstellation(surface, view, stars) },
+  }
 })
 
 void render()

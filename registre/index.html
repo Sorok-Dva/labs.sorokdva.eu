@@ -3,13 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Le registre, Labs</title>
-    <meta name="title-en" content="The register, Labs" />
-    <meta name="description" content="Ce que font les autres visiteurs du cabinet : le premier tiroir qu'ils ouvrent, le trait qu'ils tirent, le temps qu'ils tiennent sans bouger." />
-    <meta property="og:title" content="Le registre du cabinet" />
-    <meta property="og:description" content="Ce que font les autres visiteurs, compté sans noter un seul nom." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://labs.sorokdva.eu/registre/" />
+    <title data-en="The register, Labs">Le registre, Labs</title>
+    <meta name="description" content="Ce que font les autres visiteurs du cabinet : le premier tiroir qu’ils ouvrent, le trait qu’ils tirent, le temps qu’ils tiennent sans bouger." data-en="What the other visitors of the cabinet do: the first drawer they open, the line they draw, how long they can keep still." />
+    <meta property="og:title" content="Le registre du cabinet" data-en="The register of the cabinet" />
+    <meta property="og:description" content="Ce que font les autres visiteurs, compté sans noter un seul nom." data-en="What the other visitors do, counted without writing down a single name." />
     <meta name="theme-color" content="#04060d" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="module" src="/src/registre/main.ts"></script>
@@ -18,6 +15,7 @@
     <main class="register">
       <h2 class="register-title" id="title" data-en="What the others do">Ce que font les autres</h2>
       <p class="register-lede" id="lede" role="status" data-en="Opening the register…">Ouverture du registre…</p>
+      <button type="button" class="button share-stars" id="share" data-en="Share my constellation" hidden>Partager ma constellation</button>
       <p class="scale" id="scale" hidden></p>
       <div id="entries"></div>
       <section class="leave" id="leave" hidden>

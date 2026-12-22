@@ -1,8 +1,10 @@
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
-import { basename, resolve } from "node:path"
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { basename, dirname, resolve } from "node:path"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { createCensusApi } from "./server/api.ts"
 import { CensusStore } from "./server/store.ts"
+import { addressIn } from "./src/shared/address.ts"
+import { previewTags, translatePage } from "./tools/pages.ts"
 
 const root = import.meta.dirname
 const pages = readdirSync(resolve(root, "experiences")).filter((file) => file.endsWith(".html"))
@@ -34,11 +36,41 @@ function cleanUrls(): Plugin {
       for (const page of pages) {
         const slug = basename(page, ".html")
         emitBoth(slug, (path) => copyFileSync(resolve(outDir, "experiences", page), path))
+        mkdirSync(resolve(outDir, "en/experiences", slug), { recursive: true })
+        copyFileSync(resolve(outDir, "en/experiences", page), resolve(outDir, "en/experiences", slug, "index.html"))
       }
       for (const [slug, target] of Object.entries(RETIRED)) {
         const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Labs</title><link rel="canonical" href="${target}"><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">Continuer</a></html>`
         writeFileSync(resolve(outDir, "experiences", `${slug}.html`), html)
         emitBoth(slug, (path) => writeFileSync(path, html))
+      }
+    },
+  }
+}
+
+/** Writes every page a second time under /en, and gives both versions what social networks and search engines look for. */
+function bilingualPages(): Plugin {
+  let outDir = ""
+  const files = ["index.html", "registre/index.html", ...pages.map((page) => `experiences/${page}`)]
+  return {
+    name: "bilingual-pages",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    // In development both addresses show the same page: its script picks the language.
+    configureServer(server) {
+      server.middlewares.use((request, _, next) => {
+        const [path, query] = request.url!.split("?")
+        if (/^\/en(\/|$)/.test(path)) request.url = addressIn("fr", path) + (query === undefined ? "" : `?${query}`)
+        next()
+      })
+    },
+    transformIndexHtml: (_, { path, server }) => (server ? [] : previewTags(path, resolve(root, "public"))),
+    closeBundle() {
+      for (const file of files) {
+        const target = resolve(outDir, "en", file)
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, translatePage(readFileSync(resolve(outDir, file), "utf8")))
       }
     },
   }
@@ -79,7 +111,7 @@ function pageTransitions(): Plugin {
 
 export default defineConfig({
   appType: "mpa",
-  plugins: [cleanUrls(), localCensus(), pageTransitions()],
+  plugins: [bilingualPages(), cleanUrls(), localCensus(), pageTransitions()],
   build: {
     outDir: "build",
     emptyOutDir: true,

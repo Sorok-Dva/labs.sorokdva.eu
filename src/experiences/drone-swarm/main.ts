@@ -1,13 +1,15 @@
-import { mountChrome, shareText } from "../../shared/chrome.ts"
+import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
 import { byId, Narrator, setAwayTitle } from "../../shared/page.ts"
 import { randomSeed } from "../../shared/random.ts"
+import { offerShare } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
 import { tell } from "../../shared/standings.ts"
 import { drawShard, findShard, recordTrait, trail } from "../../shared/trail.ts"
+import { paintSchool } from "./card.ts"
 import { Loyalty, School, STEP } from "./school.ts"
 
 mountChrome({
@@ -233,17 +235,50 @@ const COLORS = buckets.map((_, index) => {
   return `rgb(${r | 0},${g | 0},${b | 0})`
 })
 
-function traceFish(i: number, ahead: number, length: number): void {
+function traceFish(surface: CanvasRenderingContext2D, i: number, ahead: number, length: number): void {
   const cos = Math.cos(school.heading[i])
   const sin = Math.sin(school.heading[i])
   const x = school.x[i] + cos * ahead
   const y = school.y[i] + sin * ahead
   const girth = length * 0.27
-  context.moveTo(x + cos * length, y + sin * length)
-  context.lineTo(x - sin * girth, y + cos * girth)
-  context.lineTo(x - cos * length * 1.15, y - sin * length * 1.15)
-  context.lineTo(x + sin * girth, y - cos * girth)
-  context.closePath()
+  surface.moveTo(x + cos * length, y + sin * length)
+  surface.lineTo(x - sin * girth, y + cos * girth)
+  surface.lineTo(x - cos * length * 1.15, y - sin * length * 1.15)
+  surface.lineTo(x + sin * girth, y - cos * girth)
+  surface.closePath()
+}
+
+/** The whole school, with those who know where they are going on top of the others. */
+function drawFish(surface: CanvasRenderingContext2D, glow: number): void {
+  for (const bucket of buckets) bucket.length = 0
+  const leaders: number[] = []
+  for (let i = 0; i < school.count; i++) {
+    if (i === school.strayIndex) continue
+    if (school.loyalty[i] !== Loyalty.None) {
+      leaders.push(i)
+      continue
+    }
+    const isRival = school.rivalBelief[i] > school.belief[i]
+    const belief = isRival ? school.rivalBelief[i] : school.belief[i]
+    buckets[(school.turning[i] > 0.86 ? BELIEF_STEPS * 2 : 0) + (isRival ? BELIEF_STEPS : 0) + Math.round(belief * (BELIEF_STEPS - 1))].push(i)
+  }
+  const ahead = backlog * 105
+  buckets.forEach((bucket, index) => {
+    if (!bucket.length) return
+    surface.fillStyle = COLORS[index]
+    surface.beginPath()
+    for (const i of bucket) traceFish(surface, i, ahead, 7)
+    surface.fill()
+  })
+  for (const loyalty of [Loyalty.Visitor, Loyalty.Rival]) {
+    surface.fillStyle = loyalty === Loyalty.Visitor ? "#ffd694" : "#ff7f70"
+    surface.shadowColor = loyalty === Loyalty.Visitor ? "#ffc978" : "#ff6b5b"
+    surface.shadowBlur = glow
+    surface.beginPath()
+    for (const i of leaders) if (school.loyalty[i] === loyalty) traceFish(surface, i, ahead, 11)
+    surface.fill()
+  }
+  surface.shadowBlur = 0
 }
 
 function render(dt: number, time: number): void {
@@ -274,41 +309,13 @@ function render(dt: number, time: number): void {
     context.stroke()
   }
 
-  for (const bucket of buckets) bucket.length = 0
-  const leaders: number[] = []
-  for (let i = 0; i < school.count; i++) {
-    if (i === school.strayIndex) continue
-    if (school.loyalty[i] !== Loyalty.None) {
-      leaders.push(i)
-      continue
-    }
-    const isRival = school.rivalBelief[i] > school.belief[i]
-    const belief = isRival ? school.rivalBelief[i] : school.belief[i]
-    buckets[(school.turning[i] > 0.86 ? BELIEF_STEPS * 2 : 0) + (isRival ? BELIEF_STEPS : 0) + Math.round(belief * (BELIEF_STEPS - 1))].push(i)
-  }
-  const ahead = backlog * 105
-  buckets.forEach((bucket, index) => {
-    if (!bucket.length) return
-    context.fillStyle = COLORS[index]
-    context.beginPath()
-    for (const i of bucket) traceFish(i, ahead, 7)
-    context.fill()
-  })
-  for (const loyalty of [Loyalty.Visitor, Loyalty.Rival]) {
-    context.fillStyle = loyalty === Loyalty.Visitor ? "#ffd694" : "#ff7f70"
-    context.shadowColor = loyalty === Loyalty.Visitor ? "#ffc978" : "#ff6b5b"
-    context.shadowBlur = 14 * size.ratio
-    context.beginPath()
-    for (const i of leaders) if (school.loyalty[i] === loyalty) traceFish(i, ahead, 11)
-    context.fill()
-  }
-  context.shadowBlur = 0
+  drawFish(context, 14 * size.ratio)
 
   const { strayIndex } = school
   if (trail.found.includes("drone-swarm")) {
     context.fillStyle = "#d59a48"
     context.beginPath()
-    traceFish(strayIndex, ahead, 9)
+    traceFish(context, strayIndex, backlog * 105, 9)
     context.fill()
   } else drawShard(context, school.x[strayIndex], school.y[strayIndex], 8, time, 0.95)
 
@@ -399,12 +406,26 @@ canvas.addEventListener("pointerdown", (event) => {
 })
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, () => (pressing = false))
 byId("again").addEventListener("click", begin)
-byId("share").addEventListener("click", async (event) => {
-  const button = event.currentTarget as HTMLButtonElement
-  const feedback = await shareText(
-    t(`J’ai retourné un banc de ${formatNumber(school.count)} poissons avec ${convinced} complices.`, `I turned a school of ${formatNumber(school.count)} fish with ${convinced} accomplices.`),
-  )
-  if (feedback) button.textContent = feedback
+offerShare(byId("share"), ({ compare }) => {
+  const count = formatNumber(school.count)
+  const headline = t(`J’ai retourné ${count} poissons avec ${convinced} complices.`, `I turned ${count} fish with ${convinced} accomplices.`)
+  const share = formatNumber((convinced / school.count) * 100, 1)
+  const facts = [{ value: t(`${share} %`, `${share}%`), label: t("du banc a décidé pour tous les autres", "of the school decided for all the others") }]
+  const best = trail.traits.fishConvinced
+  if (best && best < convinced) facts.push({ value: formatNumber(best), label: t("complices, mon record", "accomplices, my best so far") })
+  return {
+    file: "swarm-intel",
+    text: headline,
+    card: {
+      title: "Swarm Intel",
+      headline,
+      facts,
+      crowd: compare("fish-convinced"),
+      colors: { ground: "#061326", ink: "#f3f1e9", soft: "#a3bbd6", accent: "#ffc978" },
+      veil: 0.85,
+      paint: (surface, view) => paintSchool(surface, view, school, drawFish),
+    },
+  }
 })
 fitCanvas(canvas, (next) => {
   const rotated = school && Math.abs(next.width / next.height - size.width / size.height) > 0.6

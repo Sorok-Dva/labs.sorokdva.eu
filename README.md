@@ -49,7 +49,23 @@ Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question"
 2. Appeler `mountChrome({ slug, title, notice })` pour la barre, la notice, le son et la langue.
 3. Ajouter l'entrée dans `EXPERIENCES` et son tiroir dans `DRAWERS` (`src/hub/catalog.ts`).
 
-Les textes français et anglais s'écrivent côte à côte : `t("français", "english")` dans le code, `data-en="…"` dans le HTML.
+4. Partage : `offerShare(bouton, …)` avec la phrase, les chiffres et la scène à peindre, puis une entrée dans `SCENES` de `tools/draw_previews.mjs` pour l'aperçu des liens. Sans cette image, le build s'arrête.
+
+Les textes français et anglais s'écrivent côte à côte : `t("français", "english")` dans le code, `data-en="…"` dans le HTML (balises `<title>` et `<meta>` comprises).
+
+## Partager
+
+**Les images avec les résultats** (publication 1080 × 1350, story 1080 × 1920) sont dessinées dans le navigateur du visiteur et n'en sortent que s'il les partage. `src/shared/postcard.ts` compose l'image, `share.ts` ouvre la fenêtre, et chaque expérience peint sa scène dans son `card.ts` ou son `main.ts`.
+
+**Les aperçus de liens** (Open Graph, 1200 × 630) existent en français et en anglais dans `public/og/`. Les robots qui les affichent n'exécutent pas les scripts et ne disent pas leur langue : c'est donc l'adresse qui la porte. Le build écrit chaque page une seconde fois sous `/en/`, l'adresse suit la langue du visiteur, et celui qui ouvre un lien lit toujours la page dans sa propre langue.
+
+Pour refaire les aperçus à partir des vraies scènes, avec Google Chrome et le serveur de développement lancé :
+
+```sh
+npm install --no-save playwright-core
+node tools/draw_previews.mjs http://localhost:5173            # toutes les pages
+node tools/draw_previews.mjs http://localhost:5173 microcosm  # une seule
+```
 
 ## L'énigme et les surprises
 
