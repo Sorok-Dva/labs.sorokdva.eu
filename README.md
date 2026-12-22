@@ -11,7 +11,7 @@ npm run preview   # sert build/ en local
 npm run census    # le serveur du registre, en production
 ```
 
-`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. La seule requête du site est `/api/census`, sur le même domaine.
+`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. Les seules requêtes du site sont `/api/census` et `/api/presence`, sur le même domaine.
 
 ## Le registre (statistiques de la communauté)
 
@@ -22,16 +22,19 @@ Le serveur ne publie que des histogrammes : « un trait de plus à sept pétales
 | `src/shared/census.ts` | Les questions et leurs colonnes, communes aux pages et au serveur |
 | `src/shared/community.ts` | Enregistrer une réponse, lire le registre, en sortir |
 | `src/shared/standings.ts` | Les phrases (« 12 % des visiteurs ont fait pareil ») |
+| `src/shared/presence.ts` | Signaler la page ouverte et savoir qui d'autre est là |
 | `server/` | Le serveur : Node seul, sans dépendance, données dans un fichier SQLite |
 
 Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, le site fonctionne normalement et n'affiche aucune comparaison. Il n'y a pas de compte, donc quelqu'un d'obstiné peut toujours gonfler les chiffres, mais pas effacer les réponses des autres. Le serveur limite à 40 envois par minute et par réseau (un /64 en IPv6), gardé en mémoire une minute.
+
+**Le compteur en direct.** Chaque page visible se signale toutes les 20 secondes avec un numéro tiré au hasard à son ouverture. Le serveur le garde en mémoire, jamais dans le fichier, et l'oublie quand la page se ferme ou se cache, ou après 50 secondes de silence. Le total des visiteurs est la question `visit` du registre : un navigateur compte une fois, à son premier geste, et les robots ne comptent pas. Qui sort du registre n'est plus compté du tout.
 
 En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`).
 
 En production, il faut Node 22.18 ou plus récent (ou `server/Dockerfile`) et une règle nginx, à placer dans le `server` du site :
 
 ```nginx
-location = /api/census {
+location ~ ^/api/(census|presence)$ {
     access_log off;  # le registre promet de ne garder aucune adresse
     proxy_pass http://127.0.0.1:4242;
     proxy_set_header X-Real-IP $remote_addr;
@@ -47,7 +50,7 @@ Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question"
 
 1. Créer `experiences/<nom>.html` et `src/experiences/<nom>/main.ts` (Vite trouve la page tout seul).
 2. Appeler `mountChrome({ slug, title, notice })` pour la barre, la notice, le son et la langue.
-3. Ajouter l'entrée dans `EXPERIENCES` et son tiroir dans `DRAWERS` (`src/hub/catalog.ts`).
+3. Ajouter son nom à la fin de `PLACES` (`src/shared/census.ts`), l'entrée dans `EXPERIENCES` et son tiroir dans `DRAWERS` (`src/hub/catalog.ts`).
 
 4. Partage : `offerShare(bouton, …)` avec la phrase, les chiffres et la scène à peindre, puis une entrée dans `SCENES` de `tools/draw_previews.mjs` pour l'aperçu des liens. Sans cette image, le build s'arrête.
 

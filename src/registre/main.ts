@@ -2,10 +2,11 @@ import { type Census, DEEDS, MIN_OTHERS, type QuestionId } from "../shared/censu
 import { mountChrome } from "../shared/chrome.ts"
 import "./style.css"
 import { answerTo, isCounted, readCensus, setCounted, standing } from "../shared/community.ts"
-import { formatNumber, lang, t } from "../shared/i18n.ts"
+import { formatDay, formatNumber, t } from "../shared/i18n.ts"
 import { gatherStars, paintConstellation } from "../shared/constellation.ts"
 import { byId, setAwayTitle } from "../shared/page.ts"
 import { NIGHT } from "../shared/postcard.ts"
+import { refreshAttendance } from "../shared/presence.ts"
 import { offerShare } from "../shared/share.ts"
 import { columnLabels, DEED_TEXTS, deedShare, describe, percent, visitorCount } from "../shared/standings.ts"
 
@@ -14,12 +15,16 @@ mountChrome({
   title: t("Le registre", "The register"),
   notice: [
     t(
-      "Le cabinet compte les gestes, pas les gens. Quand vous répondez à une question sans le savoir, une colonne grandit d’une unité : « un trait de plus à sept pétales ». C’est tout ce qui est envoyé et tout ce qui est gardé.",
-      "The cabinet counts gestures, not people. When you answer a question without knowing it, a column grows by one: “one more line with seven petals”. That is all that is sent and all that is kept.",
+      "Le cabinet compte les gestes, pas les gens. Quand vous répondez à une question sans le savoir, une colonne grandit d’une unité : « un trait de plus à sept pétales ». C’est tout ce qui est gardé.",
+      "The cabinet counts gestures, not people. When you answer a question without knowing it, a column grows by one: “one more line with seven petals”. That is all that is kept.",
     ),
     t(
       "Aucun nom, aucun cookie, aucune adresse. Chaque réponse a son propre reçu, tiré au hasard et gardé par votre navigateur : lui seul peut la déplacer ou la retirer, et rien ne relie vos réponses entre elles.",
       "No name, no cookie, no address. Each answer has its own random receipt, kept by your browser: nothing else can move or withdraw it, and nothing links your answers together.",
+    ),
+    t(
+      "Pour savoir combien de personnes sont là en ce moment, chaque page visible se signale avec un numéro tiré au hasard. Il n’est écrit nulle part et disparaît quand la page se ferme.",
+      "To know how many people are here right now, each visible page makes itself known with a random number. It is not written down anywhere and disappears when the page closes.",
     ),
     t(
       `Une comparaison ne s’affiche qu’à partir de ${MIN_OTHERS} autres personnes.`,
@@ -173,7 +178,7 @@ async function render(): Promise<void> {
     return
   }
   const visitors = visitorCount(census)
-  const since = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${census.since}T00:00:00Z`))
+  const since = formatDay(census.since)
   lede.textContent =
     visitors < MIN_OTHERS
       ? t(
@@ -195,6 +200,7 @@ byId("leave-button").addEventListener("click", async (event) => {
   const button = event.currentTarget as HTMLButtonElement
   button.disabled = true
   await setCounted(!isCounted())
+  void refreshAttendance()
   await render()
   button.disabled = false
 })

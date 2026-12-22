@@ -1,11 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isIPv6 } from "node:net"
-import { isQuestion, type Move, QUESTIONS, TICKET } from "../src/shared/census.ts"
+import { type Attendance, isQuestion, type Move, type Place, PLACES, QUESTIONS, TICKET } from "../src/shared/census.ts"
+import { Presence } from "./presence.ts"
 import type { CensusStore } from "./store.ts"
 
 export const CENSUS_PATH = "/api/census"
+export const PRESENCE_PATH = "/api/presence"
 export const MAX_BODY = 4096
-const MAX_POSTS_PER_MINUTE = 40
+const MAX_ANSWERS_PER_MINUTE = 40
+/** An open page calls three times a minute, and a school or a phone company can share one address. */
+const MAX_CALLS_PER_MINUTE = 120
 /** Networks allowed to write during the same minute. Bounds the memory and the load, whatever the number of addresses. */
 const MAX_NETWORKS = 2000
 
@@ -35,6 +39,20 @@ export function parseMoves(text: string): Move[] | null {
   return valid
 }
 
+/** Reads which page is where. A page without a place is leaving. Null when it makes no sense. */
+export function parsePresence(text: string): { page: string; place: Place | null } | null {
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const { page, place = null } = (body ?? {}) as Record<string, unknown>
+  if (typeof page !== "string" || !TICKET.test(page)) return null
+  if (place !== null && !PLACES.includes(place as Place)) return null
+  return { page, place: place as Place | null }
+}
+
 /** One IPv6 subscriber owns a whole /64, so only the network counts. */
 export function networkOf(address: string): string {
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)
@@ -51,6 +69,11 @@ export function networkOf(address: string): string {
 class Throttle {
   private readonly counts = new Map<string, number>()
   private windowStart = 0
+  private readonly limit: number
+
+  constructor(limit: number) {
+    this.limit = limit
+  }
 
   allows(address: string): boolean {
     const now = Date.now()
@@ -62,7 +85,7 @@ class Throttle {
     const count = (this.counts.get(network) ?? 0) + 1
     if (count === 1 && this.counts.size >= MAX_NETWORKS) return false
     this.counts.set(network, count)
-    return count <= MAX_POSTS_PER_MINUTE
+    return count <= this.limit
   }
 }
 
@@ -87,17 +110,22 @@ async function readBody(request: IncomingMessage): Promise<string | null> {
 
 export type CensusApi = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>
 
-/** Answers the requests made to the census and returns false for all the others. */
-export function createCensusApi(store: CensusStore): CensusApi {
-  const throttle = new Throttle()
+/** Answers the requests made to the census or about the people present, and returns false for all the others. */
+export function createCensusApi(store: CensusStore, presence = new Presence()): CensusApi {
+  const throttles = { [CENSUS_PATH]: new Throttle(MAX_ANSWERS_PER_MINUTE), [PRESENCE_PATH]: new Throttle(MAX_CALLS_PER_MINUTE) }
+  const readAttendance = (): Attendance => {
+    const { since, tallies } = store.read()
+    return { here: presence.count(), visitors: tallies.visit?.[0] ?? 0, since }
+  }
   return async (request, response) => {
-    if ((request.url ?? "").split("?")[0] !== CENSUS_PATH) return false
+    const path = (request.url ?? "").split("?")[0]
+    if (path !== CENSUS_PATH && path !== PRESENCE_PATH) return false
     const send = (status: number, body?: unknown) => {
       response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" })
       response.end(body === undefined ? undefined : JSON.stringify(body))
       return true
     }
-    if (request.method === "GET") return send(200, store.read())
+    if (request.method === "GET") return send(200, path === CENSUS_PATH ? store.read() : readAttendance())
     if (request.method !== "POST") {
       response.setHeader("allow", "GET, POST")
       return send(405, { error: "Méthode refusée." })
@@ -105,11 +133,18 @@ export function createCensusApi(store: CensusStore): CensusApi {
     const site = request.headers["sec-fetch-site"]
     if (site && site !== "same-origin") return send(403, { error: "Origine refusée." })
     if (!request.headers["content-type"]?.startsWith("application/json")) return send(415, { error: "Du JSON est attendu." })
-    if (!throttle.allows(addressOf(request))) return send(429, { error: "Trop de réponses à la fois." })
+    if (!throttles[path].allows(addressOf(request))) return send(429, { error: "Trop de réponses à la fois." })
     const text = await readBody(request)
     if (text === null) {
       response.setHeader("connection", "close")
       return send(413, { error: "Réponse trop longue." })
+    }
+    if (path === PRESENCE_PATH) {
+      const call = parsePresence(text)
+      if (!call) return send(400, { error: "Présence illisible." })
+      if (call.place) presence.enter(call.page, call.place)
+      else presence.leave(call.page)
+      return send(200, readAttendance())
     }
     const moves = parseMoves(text)
     if (!moves) return send(400, { error: "Réponse illisible." })

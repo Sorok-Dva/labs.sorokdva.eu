@@ -186,9 +186,26 @@ button {
 }
 
 .bar-title {
+  position: relative;
   font-size: 1rem;
-  font-weight: 400;
   pointer-events: none;
+}
+
+.bar-title h1 {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+/* Under the title, so that nothing moves when somebody comes in. */
+.bar-title p {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--ink-soft);
 }
 
 .bar-tools {
@@ -272,8 +289,16 @@ button {
     position: absolute;
     top: calc(var(--bar-height) - 0.5rem);
     left: var(--gutter);
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
     font-size: 0.95rem;
     color: var(--ink-soft);
+  }
+
+  .bar-title p {
+    position: static;
+    transform: none;
   }
 }
 

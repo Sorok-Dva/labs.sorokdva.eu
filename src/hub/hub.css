@@ -48,6 +48,7 @@
 }
 
 .is-diving .hub-main,
+.is-diving .crowd,
 .is-diving .caption {
   opacity: 0;
 }
@@ -98,6 +99,47 @@
   transition: color 0.2s;
 }
 
+.index .inside {
+  margin-left: 0.4rem;
+  font: 400 0.88rem var(--body);
+  letter-spacing: 0;
+  color: var(--tint);
+}
+
+/* Somebody is in there. */
+.index .is-inhabited a::before {
+  animation: inhabited 2.6s ease-out infinite;
+}
+
+@keyframes inhabited {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--tint), transparent 40%);
+  }
+
+  70%,
+  to {
+    box-shadow: 0 0 0 0.6rem transparent;
+  }
+}
+
+.crowd {
+  position: fixed;
+  z-index: 2;
+  right: clamp(1.25rem, 5vw, 4.5rem);
+  bottom: 1rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  text-align: right;
+  color: var(--dust);
+  text-shadow: 0 0 0.6rem var(--space), 0 0 0.2rem var(--space);
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+
+.crowd span {
+  display: block;
+}
+
 .index p {
   grid-column: 2;
   font-size: 0.95rem;
@@ -129,7 +171,7 @@
   position: fixed;
   z-index: 3;
   right: clamp(1.25rem, 5vw, 4.5rem);
-  bottom: 1.75rem;
+  bottom: 4.4rem;
   max-width: 26rem;
   padding: 0.6rem 1.1rem;
   border-radius: 1.4rem;
@@ -178,9 +220,19 @@
     min-height: 0;
     margin: 0;
     width: auto;
-    padding: 1.5rem clamp(1.25rem, 5vw, 4.5rem) 5rem;
+    padding: 1.5rem clamp(1.25rem, 5vw, 4.5rem) 1.75rem;
     background: linear-gradient(transparent, var(--space) 3rem);
     justify-content: flex-start;
+  }
+
+  .crowd {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: 0;
+    padding: 0 clamp(1.25rem, 5vw, 4.5rem) 2.5rem;
+    background: var(--space);
+    text-align: left;
   }
 
   .hub-main h1 {

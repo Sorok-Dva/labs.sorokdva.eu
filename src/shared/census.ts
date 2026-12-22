@@ -84,6 +84,19 @@ export interface Census {
   tallies: Partial<Record<QuestionId, number[]>>
 }
 
+/** Where somebody can be: in front of the cabinet, in one of its drawers, or reading the register. */
+export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes"] as const
+
+export type Place = (typeof PLACES)[number]
+
+export interface Attendance {
+  /** Pages open right now, by place. */
+  here: Partial<Record<Place, number>>
+  /** Everybody who ever touched something. */
+  visitors: number
+  since: string
+}
+
 /** Fewer people than this say nothing about a crowd, and could be recognised in it. */
 export const MIN_OTHERS = 20
 
