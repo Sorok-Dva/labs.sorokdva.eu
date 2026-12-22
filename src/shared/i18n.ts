@@ -1,4 +1,6 @@
-export type Lang = "fr" | "en"
+import { addressIn, type Lang } from "./address.ts"
+
+export type { Lang }
 
 const STORAGE_KEY = "labs:lang"
 
@@ -54,13 +56,17 @@ export function setLang(next: Lang): void {
   location.reload()
 }
 
-/** Pages are written in French; elements carry their English text in `data-en`. */
+/**
+ * Pages are written in one language and carry the other one in `data-en` or `data-fr`.
+ * The address follows, so that a link copied from the address bar shows a preview in the language of whoever sends it.
+ */
 export function localizeDocument(): void {
   document.documentElement.lang = lang
-  if (lang === "fr") return
-  for (const element of document.querySelectorAll<HTMLElement>("[data-en]")) {
-    element.textContent = element.dataset.en ?? ""
+  for (const element of document.querySelectorAll<HTMLElement>(`[data-${lang}]`)) {
+    const text = element.dataset[lang] ?? ""
+    if (element instanceof HTMLMetaElement) element.content = text
+    else element.textContent = text
   }
-  const title = document.querySelector<HTMLMetaElement>('meta[name="title-en"]')
-  if (title) document.title = title.content
+  const address = addressIn(lang, location.pathname)
+  if (address !== location.pathname) history.replaceState(history.state, "", address + location.search + location.hash)
 }

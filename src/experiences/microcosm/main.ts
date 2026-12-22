@@ -3,11 +3,14 @@ import "./style.css"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
+import { NIGHT } from "../../shared/postcard.ts"
 import { randomSeed } from "../../shared/random.ts"
+import { type Crowd, offerShare, type Shareable } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
 import { tell } from "../../shared/standings.ts"
 import { drawShard, findShard, recordTrait, trail } from "../../shared/trail.ts"
-import { bodyColor, drawBody, drawPortrait } from "./anatomy.ts"
+import { drawBody, drawPortrait } from "./anatomy.ts"
+import { paintSpecimens } from "./card.ts"
 import type { Genome } from "./genome.ts"
 import { LineageStream } from "./lineage.ts"
 import { type Creature, HUNTER_DIET, type Species, STEP, World } from "./world.ts"
@@ -348,53 +351,36 @@ function frame(dt: number, time: number): void {
   drawCardPortrait(time)
 }
 
-/** A plate of the species alive right now, to keep or to send. */
-function exportPlate(): void {
-  const living = world.species.filter((species) => species.population >= 2).sort((a, b) => b.population - a.population).slice(0, 12)
-  const plate = document.createElement("canvas")
-  const columns = 3
-  const cell = 480
-  const rows = Math.ceil(living.length / columns)
-  plate.width = columns * cell + 120
-  plate.height = 330 + rows * 400 + 90
-  const surface = plate.getContext("2d")!
-  surface.fillStyle = "#04060d"
-  surface.fillRect(0, 0, plate.width, plate.height)
-  const halo = surface.createRadialGradient(plate.width * 0.75, 0, 0, plate.width * 0.75, 0, plate.width)
-  halo.addColorStop(0, "rgba(255,180,90,0.32)")
-  halo.addColorStop(1, "rgba(255,180,90,0)")
-  surface.fillStyle = halo
-  surface.fillRect(0, 0, plate.width, plate.height)
-  surface.fillStyle = "#f3f1e9"
-  surface.font = '300 92px "Space Grotesk Variable", sans-serif'
-  surface.fillText("Microcosm", 72, 150)
-  surface.fillStyle = "#97a0b5"
-  surface.font = '400 32px "Inter Tight Variable", sans-serif'
-  surface.fillText(census.textContent ?? "", 76, 212)
-  living.forEach((species, index) => {
-    const x = 60 + (index % columns) * cell + cell / 2
-    const y = 330 + Math.floor(index / columns) * 400
-    drawPortrait(surface, species.founder, x, y + 120, 330, index * 1.7)
-    surface.textAlign = "center"
-    surface.fillStyle = bodyColor(species.founder.hue, 1, 0.3)
-    surface.font = 'italic 400 34px "Inter Tight Variable", sans-serif'
-    surface.fillText(fullName(species), x, y + 290)
-    surface.fillStyle = "#97a0b5"
-    surface.font = '400 25px "Inter Tight Variable", sans-serif'
-    surface.fillText(t(`${species.population} en vie`, `${species.population} alive`), x, y + 328)
-    surface.textAlign = "left"
-  })
-  surface.fillStyle = "#97a0b5"
-  surface.font = '400 25px "Inter Tight Variable", sans-serif'
-  surface.fillText("labs.sorokdva.eu", 76, plate.height - 48)
-  plate.toBlob((blob) => {
-    if (!blob) return
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(blob)
-    link.download = "microcosm.png"
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
-  })
+/** Species that lasted long enough to be told apart, born and gone. */
+function countSpecies(): { born: number; lost: number; alive: number } {
+  const established = world.species.filter((species) => species.peak >= 3)
+  const lost = established.filter((species) => species.extinctAt !== null).length
+  return { born: Math.max(1, established.length), lost, alive: Math.max(1, established.length) - lost }
+}
+
+function describePlate({ compare }: Crowd): Shareable {
+  const { born, lost, alive } = countSpecies()
+  const headline = t("J’ai été le soleil d’une goutte d’eau.", "I was the sun of a drop of water.")
+  const specimens = world.species
+    .filter((species) => species.population > 0 && (species.peak >= 3 || !species.parent))
+    .sort((one, other) => other.population - one.population)
+    .map((species) => ({ name: fullName(species), genome: species.founder, population: species.population }))
+  return {
+    file: "microcosm",
+    text: headline,
+    card: {
+      title: "Microcosm",
+      headline,
+      facts: [
+        { value: formatNumber(born), label: t(born > 1 ? "espèces apparues" : "espèce apparue", "species appeared") },
+        { value: formatNumber(lost), label: t(lost > 1 ? "éteintes" : "éteinte", "died out") },
+        { value: formatNumber(alive), label: t("encore en vie", "still alive") },
+      ],
+      crowd: compare("extinct-species"),
+      colors: NIGHT,
+      paint: (surface, view) => paintSpecimens(surface, view, specimens),
+    },
+  }
 }
 
 function bindControls(): void {
@@ -480,7 +466,7 @@ function bindControls(): void {
     createWorld()
     announce(t("Un nouvel ancêtre, les mêmes règles. Rien ne se passera pareil.", "A new ancestor, the same rules. Nothing will turn out the same."))
   })
-  byId("export").addEventListener("click", exportPlate)
+  offerShare(byId("share"), describePlate)
   byId("release").addEventListener("click", () => select(null))
   addEventListener("keydown", (event) => event.key === "Escape" && select(null))
 }

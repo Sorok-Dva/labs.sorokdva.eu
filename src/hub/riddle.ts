@@ -1,7 +1,9 @@
 import type { QuestionId } from "../shared/census.ts"
 import { answerTo, isCounted, readCensus, record, standing } from "../shared/community.ts"
-import { shareText } from "../shared/chrome.ts"
+import { gatherStars, paintConstellation } from "../shared/constellation.ts"
 import { formatDuration, formatNumber, t } from "../shared/i18n.ts"
+import { NIGHT } from "../shared/postcard.ts"
+import { offerShare } from "../shared/share.ts"
 import { playNoise, playTone } from "../shared/sound.ts"
 import { deedShare, describe, percent } from "../shared/standings.ts"
 import { ENGRAVINGS, NOTEBOOK, SECRET, SHARD_IDS, type ShardId, trail, type Traits } from "../shared/trail.ts"
@@ -197,9 +199,10 @@ export function openCard(onFinished: () => void): void {
     actions,
   ])
   close.addEventListener("click", () => dialog.close())
-  share.addEventListener("click", async () => {
-    const feedback = await shareText(t("Je fais maintenant partie de la collection.", "I am now part of the collection."), "/")
-    if (feedback) share.textContent = feedback
+  offerShare(share, ({ census }) => {
+    const headline = t("Je fais maintenant partie de la collection.", "I am now part of the collection.")
+    const stars = gatherStars(census)
+    return { file: "labs", text: headline, path: "/", card: { title: t("Le cabinet", "The cabinet"), headline, facts: [], colors: NIGHT, paint: (surface, view) => paintConstellation(surface, view, stars) } }
   })
   again.addEventListener("click", () => {
     trail.reset()

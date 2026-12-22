@@ -1,9 +1,11 @@
-import { mountChrome, shareText } from "../../shared/chrome.ts"
+import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
 import { byId, Narrator, setAwayTitle } from "../../shared/page.ts"
+import type { Box, Fact, View } from "../../shared/postcard.ts"
+import { offerShare } from "../../shared/share.ts"
 import { playTone } from "../../shared/sound.ts"
 import { record } from "../../shared/community.ts"
 import { tell } from "../../shared/standings.ts"
@@ -89,7 +91,7 @@ function showControls(): void {
   const has = flower !== null
   document.body.classList.toggle("has-flower", has)
   byId("random").hidden = has
-  for (const id of ["dive", "redraw", "save", "share"]) byId(id).hidden = !has
+  for (const id of ["dive", "redraw", "share"]) byId(id).hidden = !has
   if (!has) measure.textContent = ""
 }
 
@@ -446,25 +448,73 @@ diveButton.addEventListener("click", () => {
   pending = 0
   if (isDiving) narrator.silence()
 })
-byId("save").addEventListener("click", () => {
+/** The flower as it stands on the screen, drawn again at the size of the card. */
+function photograph({ width, height, stage }: View): HTMLCanvasElement {
+  const { width: usualWidth, height: usualHeight } = canvas
+  canvas.width = width
+  canvas.height = height
+  const unit = Math.min(width, height)
+  const zoom = (Math.min(stage.width, stage.height) / unit) * 1.16
+  const middle = { x: stage.x + stage.width / 2 - width / 2, y: stage.y + stage.height / 2 - height / 2, zoom }
+  renderer.draw(descent, width, height, 1, performance.now() / 1000, FULLY_GROWN, middle)
+  // The drawing only lasts until the browser takes over, so it is copied at once.
+  const copy = document.createElement("canvas")
+  copy.width = width
+  copy.height = height
+  copy.getContext("2d")!.drawImage(canvas, 0, 0)
+  canvas.width = usualWidth
+  canvas.height = usualHeight
   render(performance.now() / 1000)
-  canvas.toBlob((blob) => {
-    if (!blob) return
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(blob)
-    link.download = "fractale-vivante.png"
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-  })
-})
-byId("share").addEventListener("click", async (event) => {
-  if (!flower) return
-  const button = event.currentTarget as HTMLButtonElement
-  const feedback = await shareText(t(`J’ai tiré un trait. Il a fait ${flower.petals} pétales, sans fin.`, `I drew a line. It grew ${flower.petals} petals, without end.`), `${location.pathname}#${encodeStroke(normalized)}`)
-  if (feedback) button.textContent = feedback
+  return copy
+}
+
+function traceStroke(surface: CanvasRenderingContext2D, box: Box, points: Point[]): void {
+  const left = Math.min(...points.map(({ x }) => x))
+  const right = Math.max(...points.map(({ x }) => x))
+  const top = Math.min(...points.map(({ y }) => y))
+  const bottom = Math.max(...points.map(({ y }) => y))
+  const scale = Math.min((box.width - 8) / (right - left || 1), (box.height - 8) / (bottom - top || 1))
+  const y = box.y + (box.height - (bottom - top) * scale) / 2
+  surface.strokeStyle = "#ffc978"
+  surface.lineWidth = 6
+  surface.lineCap = surface.lineJoin = "round"
+  surface.beginPath()
+  for (const point of points) surface.lineTo(box.x + 4 + (point.x - left) * scale, y + (point.y - top) * scale)
+  surface.stroke()
+}
+
+offerShare(byId("share"), ({ compare }) => {
+  if (!flower || !descent) return null
+  setDiving(false)
+  const { floor, magnification } = descent
+  const { petals, dimension } = flower
+  const points = normalized
+  const facts: Fact[] = [{ value: (surface, box) => traceStroke(surface, box, points), label: t("Mon trait de départ", "The line I drew") }]
+  if (floor) facts.push({ value: formatNumber(petals), label: t("pétales à chaque étage", "petals on every floor") })
+  facts.push({ value: formatNumber(dimension, 2), label: t("Sa dimension, entre la ligne et la surface", "Its dimension, between a line and a surface") })
+  const size = describeSize(SCREEN_METRES * magnification)
+  const crowd = floor
+    ? [t(`À cette échelle, ma fleur de départ mesure ${size}.`, `At this scale, my first flower measures ${size}.`), compare("fractal-depth")].filter(Boolean).join(" ")
+    : compare("fractal-petals")
+  return {
+    file: "fractale-vivante",
+    text: t(`J’ai tiré un trait. Il a fait ${petals} pétales, sans fin.`, `I drew a line. It grew ${petals} petals, without end.`),
+    path: `${location.pathname}#${encodeStroke(normalized)}`,
+    card: {
+      title: t("Fractales vivantes", "Living fractals"),
+      headline: floor
+        ? t(`J’ai tiré un trait. Je suis à l’étage ${formatNumber(floor)} et il n’a pas de fond.`, `I drew a line. I am ${formatNumber(floor)} floor${floor > 1 ? "s" : ""} down and it has no bottom.`)
+        : t(`J’ai tiré un trait. Il a fait ${petals} pétales.`, `I drew a line. It grew ${petals} petals.`),
+      facts,
+      crowd,
+      colors: { ground: "#1b0614", ink: "#fff3e4", soft: "#e2c3bd", accent: "#ffc978" },
+      veil: 0.9,
+      paint: (surface, view) => surface.drawImage(photograph(view), 0, 0),
+    },
+  }
 })
 addEventListener("keydown", (event) => {
-  if (!flower || event.target instanceof HTMLButtonElement) return
+  if (!flower || event.target instanceof HTMLButtonElement || document.querySelector("dialog[open]")) return
   if (["+", "=", "ArrowDown"].includes(event.key)) travel(1)
   if (["-", "ArrowUp"].includes(event.key)) travel(-1)
 })

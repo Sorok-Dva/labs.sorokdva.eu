@@ -21,6 +21,10 @@
   color: var(--dust);
 }
 
+.share-stars:not([hidden]) {
+  margin-top: 1.6rem;
+}
+
 .scale {
   display: flex;
   align-items: center;

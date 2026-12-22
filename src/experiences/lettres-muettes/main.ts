@@ -1,12 +1,15 @@
-import { mountChrome, shareText } from "../../shared/chrome.ts"
+import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
-import { lang, t } from "../../shared/i18n.ts"
+import { formatNumber, lang, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, TAU } from "../../shared/math.ts"
 import { byId, Narrator, setAwayTitle } from "../../shared/page.ts"
+import { NIGHT } from "../../shared/postcard.ts"
+import { offerShare } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
 import { tell } from "../../shared/standings.ts"
 import { drawShard, findShard, recordTrait, trail } from "../../shared/trail.ts"
+import { paintSentence } from "./card.ts"
 import { type Body, Pile } from "./pile.ts"
 import { findLiaison, silentLetters } from "./silence.ts"
 
@@ -401,11 +404,35 @@ byId("clear").addEventListener("click", () => {
   write("")
   field.focus()
 })
-byId("share").addEventListener("click", async (event) => {
-  const button = event.currentTarget as HTMLButtonElement
-  const text = glyphs.map((glyph) => glyph.char).join("")
-  const feedback = await shareText(t("Regardez tomber ce qui ne s’entend pas.", "Watch what cannot be heard fall."), `${location.pathname}#${encodeURIComponent(text)}`)
-  if (feedback) button.textContent = feedback
+offerShare(byId("share"), ({ compare }) => {
+  const letters = glyphs.map(({ char, isSilent, isLinked }) => ({ char, isSilent, isLinked }))
+  const text = letters.map(({ char }) => char).join("")
+  const total = text.match(/\p{L}/gu)?.length ?? 0
+  if (!total) {
+    count.textContent = t("Écrivez d’abord une phrase.", "Write a sentence in French first.")
+    return null
+  }
+  const silent = letters.filter(({ isSilent }) => isSilent).length
+  const facts = [{ value: formatNumber(total - silent), label: t("lettres suffisent pour la dire", "letters are enough to say it") }]
+  if (ties.length) facts.push({ value: formatNumber(ties.length), label: t(ties.length > 1 ? "repêchées par une liaison" : "repêchée par une liaison", "saved by a liaison") })
+  const dropped = trail.traits.silentLetters ?? 0
+  if (dropped > silent) facts.push({ value: formatNumber(dropped), label: t("lettres tombées depuis mon arrivée", "letters dropped since I arrived") })
+  const bonds = [...ties]
+  return {
+    file: "lettres-muettes",
+    text: t("Regardez tomber ce qui ne s’entend pas.", "Watch what cannot be heard fall."),
+    path: `${location.pathname}#${encodeURIComponent(text)}`,
+    card: {
+      title: t("Lettres muettes", "Silent letters"),
+      headline: silent
+        ? t(`${silent} lettre${silent > 1 ? "s" : ""} sur ${total} ${silent > 1 ? "ne servent" : "ne sert"} à rien dans ma phrase.`, `${silent} letter${silent > 1 ? "s" : ""} out of ${total} do${silent > 1 ? "" : "es"} nothing in my French sentence.`)
+        : t("Dans ma phrase, tout s’entend. C’est rare.", "Everything can be heard in my French sentence. That is rare."),
+      facts,
+      crowd: compare("silent-letters"),
+      colors: NIGHT,
+      paint: (surface, view) => paintSentence(surface, view, letters, bonds),
+    },
+  }
 })
 
 function readAddress(): string {

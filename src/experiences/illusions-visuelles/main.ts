@@ -1,12 +1,14 @@
-import { mountChrome, shareText } from "../../shared/chrome.ts"
+import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp } from "../../shared/math.ts"
 import { byId, setAwayTitle } from "../../shared/page.ts"
 import type { QuestionId } from "../../shared/census.ts"
+import { offerShare } from "../../shared/share.ts"
 import { tell } from "../../shared/standings.ts"
 import { findShard, recordTrait, trail } from "../../shared/trail.ts"
+import { paintVerdict } from "./card.ts"
 import { HiddenShape } from "./noise.ts"
 import { LENGTH_TRIALS, TRIALS } from "./trials.ts"
 
@@ -214,11 +216,26 @@ function canvasRows(): number {
 
 confirm.addEventListener("click", answer)
 byId("continue").addEventListener("click", () => (stage === "scores" ? showColour() : showNoise()))
-byId("share").addEventListener("click", async (event) => {
-  const button = event.currentTarget as HTMLButtonElement
-  const error = formatNumber(meanLengthError(), 1)
-  const feedback = await shareText(t(`Un décor de quelques traits me fait mentir de ${error} %. Et vous ?`, `A few lines of scenery make me ${error}% wrong. What about you?`))
-  if (feedback) button.textContent = feedback
+offerShare(byId("share"), ({ compare }) => {
+  const trial = TRIALS.find(({ id }) => id === "muller-lyer")!
+  const error = answers.get(trial.id) ?? 0
+  const amount = (value: number) => t(`${formatNumber(value, 1)} %`, `${formatNumber(value, 1)}%`)
+  const mean = amount(meanLengthError())
+  return {
+    file: "illusions-visuelles",
+    text: t(`Un décor de quelques traits me fait mentir de ${mean}. Et vous ?`, `A few lines of scenery make me ${mean} wrong. What about you?`),
+    card: {
+      title: t("Illusions visuelles", "Visual illusions"),
+      headline: t("Pour moi, ces deux traits ont la même longueur.", "To me, these two lines are the same length."),
+      facts: [
+        { value: amount(Math.abs(error)), label: t("d’écart entre les deux, en vrai", "is the real gap between them") },
+        { value: amount(Math.abs(answers.get("control") ?? 0)), label: t("quand on enlève les plumes", "once the feathers are gone") },
+      ],
+      crowd: compare("trial-muller-lyer"),
+      colors: { ground: "#f3f1e9", ink: "#0d1220", soft: "#3b4356", accent: "#0d1220" },
+      paint: (surface, view) => paintVerdict(surface, view, trial, trial.truth * (1 + error / 100)),
+    },
+  }
 })
 fitCanvas(canvas, (next) => {
   size = next

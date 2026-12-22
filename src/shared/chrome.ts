@@ -1,4 +1,5 @@
 import "./base.css"
+import { addressIn } from "./address.ts"
 import { countVisitor } from "./community.ts"
 import { lang, localizeDocument, setLang, t } from "./i18n.ts"
 import { isSoundOn, onSoundChange, setSound } from "./sound.ts"
@@ -98,7 +99,7 @@ export function mountChrome(options: ChromeOptions): void {
 
 /** Shares through the system sheet when there is one, otherwise copies. Returns the feedback to show. */
 export async function shareText(text: string, path = location.pathname): Promise<string> {
-  const url = new URL(path, location.origin).href
+  const url = new URL(addressIn(lang, path), location.origin).href
   const isTouch = matchMedia("(pointer: coarse)").matches
   if (isTouch && navigator.share) {
     try {
