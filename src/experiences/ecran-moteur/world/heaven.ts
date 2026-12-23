@@ -23,6 +23,9 @@ const near = (distance: number): number => 12 + 3 * Math.log10(distance + 1)
 /** Bodies above or below the way, so that they do not all pass at the same height. */
 const ROLLS: Partial<Record<LandmarkId, number>> = { moon: 0.2, venus: -0.12, mercury: 0.22, sun: 0.12, mars: 0.18, jupiter: 0.1, saturn: 0.16, uranus: 0.24, neptune: 0.06, kuiper: 0.14, voyager: 0.12, star: 0.16, asteroids: 0.16 }
 
+/** Where the Sun is when its towns are to be seen: nearly behind the Earth. */
+const BY_NIGHT = new THREE.Vector3(0.80, 0.34, -0.50).normalize()
+
 export interface Sky {
   distance: number
   time: number
@@ -33,6 +36,8 @@ export interface Sky {
   /** Height of the picture, in its own pixels. */
   height: number
   isNarrow: boolean
+  /** For the end of the film, at night: share of the towns that have their lights on. */
+  lit?: number
 }
 
 /** What takes long to make, one thing after the other. */
@@ -185,12 +190,13 @@ export class Heaven {
     return this.tops.get(id) ?? null
   }
 
-  update({ distance, time, rewind, density, height, isNarrow }: Sky): void {
+  update({ distance, time, rewind, density, height, isNarrow, lit }: Sky): void {
     const at = Math.log10(Math.max(1, distance))
     this.marks.clear()
     this.tops.clear()
     const { x, y, z } = SUNLIGHT.read(at)
     this.light.set(x, y, z).normalize()
+    if (lit !== undefined) this.light.lerp(BY_NIGHT, smoothstep(5, 6.2, at)).normalize()
     sunlight.value.copy(this.light)
     this.sun.position.copy(this.light).multiplyScalar(10)
     this.camera.near = at < 9.7 ? clamp(OVER_EARTH.read(at).altitude / EARTH_RADIUS, 0.0008, 1.5) * 0.3 : at > 17 ? 0.02 : 0.5
@@ -203,7 +209,7 @@ export class Heaven {
     this.starLight.level.value = night * lerp(0.6, 2.4, smoothstep(4.5, 7.6, at))
     this.band.level.value = night * lerp(0.3, 0.62, smoothstep(5, 7.8, at))
 
-    this.placeEarth(at, time, isNarrow)
+    this.placeEarth(at, time, isNarrow, lit ?? 1)
     this.placeBodies(distance, time, isNarrow)
     this.placeGalaxies(distance, at, density, height, rewind, isNarrow)
 
@@ -224,7 +230,7 @@ export class Heaven {
     this.nebula.warm(renderer)
   }
 
-  private placeEarth(at: number, time: number, isNarrow: boolean): void {
+  private placeEarth(at: number, time: number, isNarrow: boolean, lit: number): void {
     const { group } = this.globe
     group.visible = at < 9.4
     if (!group.visible) return
@@ -252,7 +258,7 @@ export class Heaven {
     group.position.copy(eye).applyQuaternion(turn).multiplyScalar(-scale)
     group.scale.setScalar(scale)
     const light = this.light.clone().applyQuaternion(turn.clone().invert())
-    this.globe.update(eye, light, time, smoothstep(4.9, 5.4, at) * smoothstep(6.75, 6.2, at))
+    this.globe.update(eye, light, time, smoothstep(4.9, 5.4, at) * smoothstep(6.75, 6.2, at), lit)
     this.marks.set("earth", new THREE.Vector3(0, -1.06 * scale, 0).add(group.position))
     this.marks.set("france", toward(43.6, 1.6).applyQuaternion(turn).multiplyScalar(scale).add(group.position))
     this.marks.set("paris", toward(48.8, 2.34).applyQuaternion(turn).multiplyScalar(scale).add(group.position))

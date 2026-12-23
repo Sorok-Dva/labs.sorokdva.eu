@@ -140,12 +140,20 @@ Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex
 - Trois libertés, dites aussi dans la notice : les astres sont alignés sur la route, l'écran passe tout près d'eux, et le temps accélère entre deux.
 - Le ciel lointain ne tient pas dans une seule scène : chaque chose est placée par rapport à l'œil, puis ramenée à une distance que la carte graphique sait mesurer.
 
+**Deux façons de le traverser** : en gardant le bouton enfoncé, ou en laissant faire (`autopilot.ts`), en plein écran quand le navigateur le permet (`fullscreen.ts`). Le mode automatique suit le même chemin et s'arrête aux mêmes endroits, le temps de lire (`readingTime`).
+
+**Le film de la fin**, du Big Bang à l'écran qu'on regarde, est dans `film/`. Il n'est chargé qu'aux abords de la fin du voyage.
+
+- `reel.ts` a les chapitres, leur durée, leur date et l'horloge ; `lines.ts` les phrases ; `score.ts` les sons. `npm test` vérifie que le temps ne recule jamais, que les dates sont les bonnes et que chaque phrase reste assez longtemps pour être lue.
+- `cinema.ts` dit quelle image joue quel chapitre (`CAST`) et dessine chacune une fois à l'avance, hors de vue, pour que rien n'accroche. Une image est un `Canvas` (`optics.ts`) : un décor peint point par point, et des silhouettes par-dessus (`figures.ts`).
+- Tout y est calculé, sans photo : les terres de la jeune Terre n'appartiennent à aucune carte, et les animaux sont des silhouettes d'après les fossiles. Les deux derniers chapitres reprennent la Terre, Paris et la rue du voyage, dans l'autre sens (`homeward.ts`).
+
 Images et relevés, réduits et hébergés ici :
 
 - [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) et [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) (NASA Earth Observatory), [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) et [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (NASA's Scientific Visualization Studio, d'après ESA/Gaia/DPAC), le relief de [NOAA NCEI](https://www.ncei.noaa.gov) (exagéré dix fois environ) et le contour de [Natural Earth](https://www.naturalearthdata.com), dans le domaine public.
 - Mercure, Vénus, Mars, Jupiter, Saturne et ses anneaux, Neptune, les nuages et l'Europe vue de haut : [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recadrés, réduits et recolorés.
 
-Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les galaxies et la toile cosmique sont calculés : ils ressemblent aux vrais, ce ne sont pas des photos. Sans WebGL, l'expérience retombe sur un dessin en 2D.
+Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les galaxies et la toile cosmique sont calculés : ils ressemblent aux vrais, ce ne sont pas des photos. Sans WebGL, l'expérience retombe sur un dessin en 2D, film compris.
 
 ## Lettres muettes : la prononciation
 
