@@ -15,10 +15,12 @@ import { Ambience } from "./ambience.ts"
 import { purr } from "./purr.ts"
 import { isAlmost, normalize, readText } from "./words.ts"
 import { Chase, HIDEOUTS } from "./chase.ts"
+import { Deck } from "./deck.ts"
+import { Karaoke } from "./karaoke.ts"
 import { Dust } from "./dust.ts"
 import { Eyes } from "./eyes.ts"
 import { Journey, type Step } from "./journey.ts"
-import type { Action, World } from "./kit.ts"
+import type { Action, Thing, World } from "./kit.ts"
 import { type Label, Labels, PATIENCE } from "./labels.ts"
 import { showMap } from "./map.ts"
 import { keep, MOST_SEEDS, recall } from "./memory.ts"
@@ -66,6 +68,10 @@ const out = byId<HTMLAnchorElement>("out")
 const read = byId("read")
 const listen = byId("listen")
 const requests = byId("requests")
+/** Away from what one is looking at from close up. */
+const back = Object.assign(document.createElement("button"), { type: "button", className: "button is-quiet" })
+write(back, t("Reculer", "Step back"))
+back.addEventListener("click", () => journey.stand(null))
 
 const stored = recall()
 const lit = Object.fromEntries(IDS.map((id) => [id, new Set(stored.lit[id] ?? [])])) as Record<PlaceId, Set<string>>
@@ -103,7 +109,27 @@ function typed(): string {
   if (now !== shown.typed) shown = { typed: now, text: [null, "people"].includes(refuses(now)) ? now : "…" }
   return shown.text
 }
-const worlds = new Worlds(stage, lit, typed)
+const deck = new Deck(byId("player"), new Karaoke(byId("karaoke")))
+/** Only what was taken is given back: some already were in full screen. */
+let isScreenTaken = false
+function fillScreen(isFull: boolean): void {
+  if (isFull && !document.fullscreenElement) {
+    // Some phones only do this for films. The show goes on in the page, then.
+    document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).then(() => (isScreenTaken = true), () => {})
+  } else if (!isFull && isScreenTaken) {
+    isScreenTaken = false
+    if (document.fullscreenElement) void document.exitFullscreen()
+  }
+}
+const worlds = new Worlds(stage, lit, {
+  typed,
+  deck,
+  say: (text) => (hush(), say(text, true)),
+  stand: (spot, isCut) => journey.stand(spot, isCut),
+  standing: (id) => (id === here() ? journey.spotIn(id) : null),
+  fillScreen,
+  rehearse: (object) => stage.rehearse(object),
+})
 // What was sown before anybody had been to the desert has been growing there.
 worlds.onBuilt = (_, world) => seeds.forEach((word) => world.sow?.(word))
 const journey = new Journey(worlds.worldOf, stage.size, reducedMotion)
@@ -273,6 +299,7 @@ function tellOf(name: Name, word = name.guess): void {
   const thing = journey.world.things.get(name.key)
   if (thing?.seenFrom != null) journey.closenessGoal = thing.seenFrom
   call(name)
+  journey.stand(name.key)
 }
 
 /** Whoever only comes when something is asked for. */
@@ -281,8 +308,8 @@ const awayFor = (key: string): Action | undefined => journey.world.actions.find(
 /** Something answers when it is spoken to. Whoever is away comes first. */
 function call({ key }: Name): void {
   const action = awayFor(key)
-  if (action) void ask(action, false)
-  else journey.world.things.get(key)?.touch?.()
+  if (action) return void ask(action, false)
+  journey.world.things.get(key)?.touch?.()
 }
 
 let isAsking = false
@@ -295,7 +322,7 @@ async function ask(action: Action, isAloud: boolean): Promise<void> {
   const text = await action.act(() => stage.prepare(world))
   isAsking = false
   const isDone = action.isOn() !== wasOn
-  if (isDone && !wasOn) lit[id].add(action.brings)
+  if (isDone && !wasOn && action.brings) lit[id].add(action.brings)
   save()
   if (journey.world !== world) return
   if (text && (isAloud || !isDone)) say(text, isDone)
@@ -303,8 +330,38 @@ async function ask(action: Action, isAloud: boolean): Promise<void> {
   writeRequests()
 }
 
+/** Only for whoever is close enough to see it happen. */
+/** Where the song was published, for whoever wants to see the original. */
+const source = byId("source") as HTMLAnchorElement
+write(source, t("Voir sur YouTube", "Watch on YouTube"))
+let isAway = false
+source.addEventListener("click", () => {
+  deck.pause()
+  isAway = true
+})
+addEventListener("focus", () => {
+  if (isAway && deck.song) deck.play()
+  isAway = false
+})
+function writeSource(): void {
+  source.hidden = !deck.song
+  const address = deck.song ? `https://www.youtube.com/watch?v=${deck.song.video}` : ""
+  if (address && source.href !== address) source.href = address
+}
+
+const isOffered = ({ near }: Action): boolean => (near ? near.includes(journey.spot ?? "") : !journey.world.view.closer || journey.closeness >= 0.4)
+
 function writeRequests(): void {
-  for (const [i, { text }] of journey.world.actions.entries()) write(requests.children[i] as HTMLElement, text())
+  const { actions } = journey.world
+  for (const [i, action] of actions.entries()) {
+    const button = requests.children[i] as HTMLElement
+    const text = isOffered(action) ? action.text() : ""
+    button.hidden = !text
+    if (text && button.dataset.said !== text) write(button, text)
+  }
+  back.hidden = !journey.spot
+  writeSource()
+  requests.hidden = !journey.isSettled || [...requests.children].every((button) => (button as HTMLElement).hidden)
 }
 
 // The chase
@@ -408,6 +465,12 @@ function leaveTo(level: number): void {
   playNoise({ frequency: 300, duration: 1.2, gain: 0.25, q: 0.6 })
 }
 
+/** Back from what one was looking at from close up, or out of the place. */
+function stepOut(): void {
+  if (journey.spot) journey.stand(null)
+  else if (journey.level) leaveTo(journey.level - 1)
+}
+
 /** Doors still to go through, and the word that waits behind the last one. */
 let route: { way: string[]; word: string | null } | null = null
 function goTo(way: string[], word: string | null = null): void {
@@ -489,7 +552,7 @@ function showAround(): void {
   out.className = "trail-out"
   write(out, t("Sortir", "Go out"))
   out.ariaLabel = t("Sortir d’ici", "Go out of here")
-  out.addEventListener("click", () => leaveTo(journey.level - 1))
+  out.addEventListener("click", stepOut)
   trail.replaceChildren(out, steps)
   hunt.hidden = !chase.isOn
   write(hunt, t(`Cachettes trouvées : ${chase.count} sur ${HIDEOUTS}`, `Hiding places found: ${chase.count} of ${HIDEOUTS}`))
@@ -512,13 +575,15 @@ function arrive(): void {
   stage.world = journey.world
   Object.assign(journey.look, { x: 0, y: 0, goalX: 0, goalY: 0 })
   journey.stepBack()
+  journey.forget()
+  for (const other of IDS) if (other !== id) worlds.worldOf(other)?.rest()
   pause = PAUSE
   listen.hidden = !journey.world.music || isSoundOn()
   requests.replaceChildren(...journey.world.actions.map((action) => {
     const button = Object.assign(document.createElement("button"), { type: "button", className: "button" })
     button.addEventListener("click", () => void ask(action, true))
     return button
-  }))
+  }), back)
   writeRequests()
   focus = null
   cornered = 0
@@ -696,17 +761,22 @@ let pause = 0
 const canvas = stage.renderer.domElement
 const ray = new THREE.Raycaster()
 /** The thing under a point of the window. */
-function thingAt(x: number, y: number): Name | null {
+function hitAt(x: number, y: number): { thing: Thing; hit: THREE.Intersection } | null {
   if (journey.isTravelling || worlds.isOff) return null
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
-  const shown = [...journey.world.things.values()].filter(({ group, key }) => group.visible && !nameOf(here(), key)?.isVague).map(({ group }) => group)
-  for (const { object } of ray.intersectObjects(shown, true)) {
-    let parent: THREE.Object3D | null = object
+  const { things } = journey.world
+  const shown = [...things.values()].filter(({ group, key }) => group.visible && !nameOf(here(), key)?.isVague && !awayFor(key)).map(({ group }) => group)
+  for (const hit of ray.intersectObjects(shown, true)) {
+    let parent: THREE.Object3D | null = hit.object
     while (parent && !parent.userData.key) parent = parent.parent
     const key = parent?.userData.key as string | undefined
-    if (key && lit[here()].has(key)) return nameOf(here(), key) ?? null
+    if (key && lit[here()].has(key)) return { thing: things.get(key)!, hit }
   }
   return null
+}
+function thingAt(x: number, y: number): Name | null {
+  const found = hitAt(x, y)
+  return found && (nameOf(here(), found.thing.key) ?? null)
 }
 
 /** The door nearest to a point of the window. */
@@ -723,8 +793,26 @@ function doorAt(x: number, y: number): Name | null {
   return near.sort((a, b) => a.distance - b.distance)[0]?.name ?? null
 }
 
+/** Trackpads go on by themselves for a second after the fingers have left. Without this, one movement would cross several places. */
+const PAUSE_BETWEEN_MOVEMENTS = 240
+let movement = { last: -Infinity, level: 0, spot: null as string | null, isHeld: false }
+
+/** One movement only takes one step back: from close up, from a thing, then from the place. */
+function isSpent(amount: number): boolean {
+  const now = performance.now()
+  if (now - movement.last > PAUSE_BETWEEN_MOVEMENTS) movement = { last: now, level: journey.level, spot: journey.spot, isHeld: journey.isClose }
+  movement.last = now
+  if (amount > 0) return false
+  return (journey.isSettled && journey.level < movement.level) || (movement.spot !== null && journey.spot !== movement.spot) || (movement.isHeld && !journey.spot && !journey.isClose)
+}
+
 function zoomBy(amount: number, x: number, y: number): void {
-  if (journey.isSettled && !(amount > 0 && thingAt(x, y)?.door) && journey.come(amount)) return
+  if (isSpent(amount)) return
+  if (journey.isSettled && amount > 0 && !journey.spot && journey.world.view.spots.size) {
+    const name = thingAt(x, y)
+    if (name && !name.door && journey.world.view.spots.has(name.key)) return journey.stand(name.key)
+  }
+  if (journey.isSettled && !(amount > 0 && thingAt(x, y)?.door) && journey.come(amount, movement.isHeld)) return
   if (journey.isSettled && amount > 0) {
     const door = doorAt(x, y)
     if (!door) return
@@ -745,7 +833,15 @@ const fingers = new Map<number, [number, number]>()
 let grip: { x: number; y: number; lookX: number; lookY: number } | null = null
 let spread = 0
 let hoveredAt = 0
+/** What is being pressed, for the things that can be played. */
+let pressed: Thing | null = null
 canvas.addEventListener("pointerdown", (event) => {
+  const found = fingers.size ? null : hitAt(event.clientX, event.clientY)
+  if (found?.thing.press?.(found.hit, false)) {
+    pressed = found.thing
+    canvas.setPointerCapture(event.pointerId)
+    return
+  }
   fingers.set(event.pointerId, [event.clientX, event.clientY])
   grip = { x: event.clientX, y: event.clientY, lookX: journey.look.goalX, lookY: journey.look.goalY }
   spread = 0
@@ -753,6 +849,11 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId)
 })
 canvas.addEventListener("pointermove", (event) => {
+  if (pressed) {
+    const found = hitAt(event.clientX, event.clientY)
+    if (found?.thing === pressed) pressed.press!(found.hit, true)
+    return
+  }
   if (event.pointerType === "mouse") Object.assign(journey.pointer, { x: (event.clientX / innerWidth) * 2 - 1, y: (event.clientY / innerHeight) * 2 - 1 })
   if (!fingers.has(event.pointerId)) {
     if (event.timeStamp - hoveredAt < 90) return
@@ -779,6 +880,7 @@ canvas.addEventListener("pointermove", (event) => {
   }
 })
 for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListener(type, (event) => {
+  if (pressed) return void (pressed = null)
   const isTap = type === "pointerup" && fingers.size === 1 && grip && !spread && Math.hypot(event.clientX - grip.x, event.clientY - grip.y) < 6
   fingers.delete(event.pointerId)
   grip = null
@@ -794,7 +896,7 @@ for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListe
 addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return
   route = null
-  if (journey.level) leaveTo(journey.level - 1)
+  stepOut()
 })
 
 offerShare(share, ({ compare }) => {
@@ -855,7 +957,7 @@ function cover(): void {
   const kind = passing?.step.through!.door!.kind
   const width = kind === "dark" ? 0.14 : kind === "glass" ? 0.035 : 0
   const amount = passing && width ? 1 - smoothstep(width * 0.25, width, Math.abs(passing.amount - 0.5)) : 0
-  stage.cover(amount, passing !== null && (worlds.worldOf(passing.step.id)?.isWhite ?? false))
+  stage.cover(Math.max(amount, journey.world.veil), passing !== null && (worlds.worldOf(passing.step.id)?.isWhite ?? false))
 }
 
 await begin()
@@ -870,9 +972,15 @@ setTimeout(async () => {
 }, 1200)
 
 let darkFor = 0
+let isShowing = false
+/** During a show, what is not the show goes away with the hand. */
+let stillFor = 0
+for (const kind of ["pointermove", "pointerdown", "keydown", "focusin"]) addEventListener(kind, () => (stillFor = 0), { passive: true })
+/** How far up the picture goes, as a part of the window. */
+let lift = 0
 startLoop((dt, time) => {
   if (foundCount && !isOver) searchedFor += dt
-  for (const whisper of whispers) {
+  if (!isShowing) for (const whisper of whispers) {
     whisper.after -= dt
     if (whisper.after > 0 || journey.isTravelling) continue
     whispers = whispers.filter((other) => other !== whisper)
@@ -913,15 +1021,28 @@ startLoop((dt, time) => {
   worlds.advance(id, time)
   paintDoors(time)
   journey.place(camera, time, dt)
-  // Only for whoever is close enough to see it happen.
-  requests.hidden = !journey.world.actions.length || !journey.isSettled || journey.closeness < 0.4
+  // On a tall window the player stands at the bottom: the picture makes room for it.
+  const { width, height } = stage.size
+  lift += ((isShowing && !byId("player").hidden && width < height ? 0.17 : 0) - lift) * damping(2.5, dt)
+  if (lift > 0.001) camera.setViewOffset(width, height, 0, height * lift, width, height)
+  else if (camera.view?.enabled) camera.clearViewOffset()
+  if (journey.world.isShowing !== isShowing) {
+    isShowing = !isShowing
+    document.body.classList.toggle("is-showing", isShowing)
+    // Whatever was said before belongs to the silence.
+    if (isShowing) say("")
+  }
+  deck.update()
+  stillFor += dt
+  document.body.classList.toggle("is-still", isShowing && stillFor > 2.8)
+  writeRequests()
   if (journey.world.wish) {
     const action = journey.world.actions.find(({ brings }) => brings === journey.world.wish)
     journey.world.wish = null
     if (action && !requests.hidden && !reducedMotion) void ask(action, true)
   }
   eyes.update(camera, dt, time)
-  dust.update(camera, stage.size, stage.renderer.getPixelRatio(), dt, time, !journey.isSettled)
+  dust.update(camera, stage.size, stage.renderer.getPixelRatio(), dt, time, !journey.isSettled || isShowing)
   cover()
   stage.render(dt)
   labels.place(journey.world, camera, stage.size, dust)
@@ -930,7 +1051,7 @@ startLoop((dt, time) => {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     lab: {
-      worlds, stage, lit, journey, chase, enter, leaveTo, goTo, search,
+      worlds, stage, lit, journey, deck, chase, enter, leaveTo, goTo, search,
       name(text: string) {
         query.value = text
         search(true)

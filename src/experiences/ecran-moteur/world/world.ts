@@ -4,8 +4,10 @@ import type { Box } from "../../../shared/postcard.ts"
 import { type DeviceId, type LandmarkId, sizeOf } from "../thrust.ts"
 import { Air, WAY } from "./air.ts"
 import { Craft, DEVICE_HEIGHT, metresPerUnit, standOf } from "./craft.ts"
-import { Darkroom, nextFrame } from "./develop.ts"
+import { Darkroom, nextFrame, type Shot } from "./develop.ts"
 import { Heaven } from "./heaven.ts"
+import type { Cinema, Staged } from "../film/cinema.ts"
+import type { Reel } from "../film/reel.ts"
 import { mapsReady } from "./maps.ts"
 import { blankMood, readMood, readShine } from "./moods.ts"
 import { CLIMB, OVER_TOWN, SHOTS } from "./shots.ts"
@@ -31,6 +33,8 @@ export interface Scene {
   rewind: number
   /** Nothing drifts, nothing shakes. */
   isQuiet: boolean
+  /** The end of the film goes the other way: the device stays where the journey left from, and the towns light up. */
+  homecoming?: { lit: number }
 }
 
 /** Where a name has to be written, in pixels of the picture. */
@@ -144,6 +148,7 @@ export class World {
   /** Set once the street, the town and the sky can be shown. */
   private isOutsideReady = false
   private isOutsideStarted = false
+  private cinema: Cinema | null = null
   /** When it became ready: should somebody have been waiting for it, it comes in softly. */
   private openedAt = 0
   private readonly isSmall: boolean
@@ -195,6 +200,35 @@ export class World {
     this.renderer.setSize(w, h, false)
     this.darkroom.setSize(w, h)
     this.heaven?.setSize(w, h)
+    this.cinema?.setSize(w, h)
+  }
+
+  /** The film is only fetched, then made, when somebody gets near the end. */
+  async openCinema(): Promise<void> {
+    if (this.cinema) return
+    const { Cinema } = await import("../film/cinema.ts")
+    const [width, height] = [Math.round(this.width * this.ratio), Math.round(this.height * this.ratio)]
+    const cinema = await Cinema.open(this.renderer, this.darkroom, this.quality, { width, height }, new THREE.Vector2(0.5, 0.5), nextFrame)
+    // The page may have changed size in the meantime.
+    cinema.setSize(Math.round(this.width * this.ratio), Math.round(this.height * this.ratio))
+    this.cinema = cinema
+  }
+
+  /** Whether the film can start. */
+  get hasCinema(): boolean {
+    return !!this.cinema && this.isOutsideReady
+  }
+
+  /** Draws the film: its own pictures, then the way back through the ones of the journey. */
+  screen(reel: Reel, seconds: number, state: Scene, box: Box, dt: number): void {
+    const [width, height] = [Math.round(this.width * this.ratio), Math.round(this.height * this.ratio)]
+    const time = state.isQuiet ? 4 + seconds * 0.25 : seconds
+    if (!this.cinema) return
+    if (this.cinema.render(reel, time, width, height)) {
+      this.relax(dt)
+      return
+    }
+    this.render(state, box, dt, this.cinema.veil(reel, time, width, height))
   }
 
   /** Whether what is around the goal can already be shown. */
@@ -284,8 +318,8 @@ export class World {
     this.setSize(this.width, this.height, Math.max(0.75, this.ratio * 0.8))
   }
 
-  /** `box` is the part of the page left for the picture. */
-  render(state: Scene, box: Box, dt: number): Marks {
+  /** `box` is the part of the page left for the picture, `veil` something that can still be seen over it. */
+  render(state: Scene, box: Box, dt: number, veil: { shot: Shot; share: number } | null = null): Marks {
     const { craft, camera, darkroom, mood } = this
     const { distance, launch, time, isQuiet, light, device } = state
     this.prepare(state.goal, launch === 0 || state.haste < 0.4)
@@ -307,7 +341,11 @@ export class World {
     craft.group.scale.setScalar(DEVICE_HEIGHT)
     const lean = lerp((0.16 + Math.sin(time * 0.29) * 0.07 * sway) * lerp(1.2, 1, eased), 0.16 * shot.float + Math.sin(time * 0.29) * 0.07 * sway, out)
     craft.group.rotation.set(Math.sin(time * 0.37) * 0.05 * sway, -Math.PI / 2 + lean, Math.sin(time * 0.23) * 0.05 * sway + 0.04 * lerp(1, shot.float, out), "YXZ")
-    craft.group.position.y = Math.sin(time * 0.6) * 0.05 * sway
+    craft.group.position.set(0, Math.sin(time * 0.6) * 0.05 * sway, 0)
+    if (state.homecoming) {
+      const { x, y, z } = CLIMB.read(at)
+      craft.group.position.set(-x, -y, -z).divideScalar(metresPerUnit(device))
+    }
 
     const micro = out < 1 ? this.showSmall(state) : null
     const edges = { top: this.locate(0, 1, 1.05).y, bottom: this.locate(0, 1, -1.05).y, left: this.locate(-0.7, 1).x, right: this.locate(0.6, 1).x }
@@ -327,7 +365,8 @@ export class World {
     const [town, heaven] = [this.town!, this.heaven!]
     darkroom.takeBackdrop(sky < 1 ? town : heaven)
     if (sky > 0 && sky < 1) darkroom.takeGhost(heaven)
-    const ghost = out < 1 ? { share: 1 - out, isOver: true } : sky > 0 && sky < 1 ? { share: sky, isOver: false } : null
+    if (veil) darkroom.takeGhost(veil.shot)
+    const ghost = veil ? { share: veil.share, isOver: true } : out < 1 ? { share: 1 - out, isOver: true } : sky > 0 && sky < 1 ? { share: sky, isOver: false } : null
     darkroom.render({ scene: this.stage, camera }, { ...look, exposure: lerp(mood.exposure, exposure, out) }, true, ghost)
     if (!micro) return { start, finish, ...edges }
     const mix = (from: Mark, to: Mark): Mark => (out < 0.5 ? { ...from, presence: from.presence * (1 - out * 2) } : { ...to, presence: to.presence * (out * 2 - 1) })
@@ -387,7 +426,7 @@ export class World {
   }
 
   /** The street, then the town, then the sky, each at its own size around the device. */
-  private showOutside({ device, distance, goal, light, time, rewind }: Scene, at: number): { start: Mark; finish: Mark; exposure: number } {
+  private showOutside({ device, distance, goal, light, time, rewind, homecoming }: Scene, at: number): { start: Mark; finish: Mark; exposure: number } {
     const { camera, stage, outside, height, ratio, width } = this
     const [street, town, heaven] = [this.street!, this.town!, this.heaven!]
     const { key, rim, fill, lamp, haze } = outside
@@ -413,7 +452,7 @@ export class World {
     }
     if (at > SKY_FROM) {
       this.borrowLens(heaven.camera)
-      heaven.update({ distance, time, rewind, density, height: pixels, isNarrow: width < 760 })
+      heaven.update({ distance, time, rewind, density, height: pixels, isNarrow: width < 760, lit: homecoming?.lit })
       this.borrowLens(heaven.camera)
       heaven.prepare(this.renderer, density)
     }
@@ -525,6 +564,22 @@ export class World {
     const { camera, width, height } = this
     const point = new THREE.Vector3(x, y, 0).project(camera)
     return { x: (point.x * 0.5 + 0.5) * width, y: (0.5 - point.y * 0.5) * height, presence: smoothstep(0.6, 1, launch) }
+  }
+
+  /** Moments of the film one above the other, like layers of rock. */
+  layers(moments: readonly (readonly [Staged, number])[], width: number, height: number): HTMLCanvasElement {
+    const before = [this.width, this.height, this.ratio] as const
+    const image = document.createElement("canvas")
+    image.width = width
+    image.height = height
+    const high = Math.ceil(height / moments.length)
+    this.setSize(width, high, 1)
+    moments.forEach(([id, share], i) => {
+      this.cinema?.still(id, share, width, high)
+      image.getContext("2d")!.drawImage(this.canvas, 0, i * high)
+    })
+    this.setSize(...before)
+    return image
   }
 
   /** A picture of its own size, for a card. */

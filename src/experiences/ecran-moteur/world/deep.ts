@@ -234,7 +234,8 @@ void main() {
   float angle = atan(vAt.y, vAt.x); float turns = log(r + 0.03) * shape.x;
   float torn = fbm3(vec3(vAt * 6.0, shape.w)); float fine = fbm3(vec3(vAt * 26.0, shape.w + 4.0));
   float wave = angle * 2.0 - turns + (torn - 0.5) * 2.6;
-  float arms = pow(0.5 + 0.5 * cos(wave), 2.2) + 0.45 * pow(0.5 + 0.5 * cos(wave + 3.14159 + angle * 0.0), 3.0) * shape.y;
+  // Never under zero, not even by a rounding: its power would be a hole in the picture.
+  float arms = pow(max(0.0, 0.5 + 0.5 * cos(wave)), 2.2) + 0.45 * pow(max(0.0, 0.5 + 0.5 * cos(wave + 3.14159)), 3.0) * shape.y;
   float lanes = smoothstep(0.35, 0.95, 0.5 + 0.5 * cos(wave + 0.95)) * smoothstep(0.32, 0.62, fine * 0.6 + torn * 0.5);
   float fade = exp(-r * 3.1) * smoothstep(1.0, 0.72, r);
   // A bar in the middle, for ours.

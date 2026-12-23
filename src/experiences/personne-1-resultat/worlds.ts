@@ -33,10 +33,10 @@ export class Worlds {
   /** Called once for each place, before anybody sees it. */
   onBuilt: (id: PlaceId, world: World) => void = () => {}
 
-  constructor(stage: Stage, lit: Record<PlaceId, Set<string>>, typed: () => string) {
+  constructor(stage: Stage, lit: Record<PlaceId, Set<string>>, tools: Omit<Context, "beyond" | "isLit" | "pictureOf">) {
     this.stage = stage
     this.lit = lit
-    this.context = { beyond: this.beyond.texture, typed, isLit: this.shines, pictureOf: (id) => this.targetOf(id).texture }
+    this.context = { ...tools, beyond: this.beyond.texture, isLit: this.shines, pictureOf: (id) => this.targetOf(id).texture }
   }
 
   private shines = (id: PlaceId, key: string): boolean => this.lit[id].has(key) && !(this.isOff && id === "room")

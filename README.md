@@ -131,6 +131,12 @@ Quinze lieux en 3D, chacun vu de l'intérieur d'une chose de la pièce ou d'un a
 
 Une adresse (`#/picture/island`) est faite des clés des portes. En renommer une casse les liens déjà partagés.
 
+**Les chansons** : `places/songs.ts` dit quoi jouer, `deck.ts` le joue, `karaoke.ts` affiche les mots. Dans `public/songs/`, un `.json` contient les lignes d'une chanson : ses mots avec leur début et leur fin en secondes, et leur traduction. Les scènes se règlent sur ces secondes (`STEPS` et `PATH` dans `unison.ts` et `visions.ts`). Sans le fichier son, le lecteur de YouTube prend le relais, sans karaoké. Les enregistrements, les paroles et leur traduction appartiennent à leurs auteurs : ils ne sont donc pas dans ce dépôt, seulement sur le serveur. Le site fonctionne sans eux.
+
+Le piano joue la Gnossienne n° 1 d'Erik Satie, d'après la partition de [Mutopia](https://www.mutopiaproject.org) gravée par Knute Snortum (CC BY-SA 4.0), avec les sons du [Salamander Grand Piano](https://sfzinstruments.github.io/pianos/salamander) d'Alexander Holm (CC BY 3.0).
+
+Le round 3 est rejoué en 3D : les coupes, la caméra et les gestes ont été relevés sur la vidéo, aucune image n'en est reprise. Les corps viennent de [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0 1.0).
+
 Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex.eu). Allods Online et ses images appartiennent à leurs ayants droit, ces fichiers ne sont donc pas réutilisables ailleurs.
 
 ## Votre écran est un moteur : des atomes au commencement
@@ -141,12 +147,20 @@ Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex
 - Trois libertés, dites aussi dans la notice : les astres sont alignés sur la route, l'écran passe tout près d'eux, et le temps accélère entre deux.
 - Le ciel lointain ne tient pas dans une seule scène : chaque chose est placée par rapport à l'œil, puis ramenée à une distance que la carte graphique sait mesurer.
 
+**Deux façons de le traverser** : en gardant le bouton enfoncé, ou en laissant faire (`autopilot.ts`), en plein écran quand le navigateur le permet (`fullscreen.ts`). Le mode automatique suit le même chemin et s'arrête aux mêmes endroits, le temps de lire (`readingTime`).
+
+**Le film de la fin**, du Big Bang à l'écran qu'on regarde, est dans `film/`. Il n'est chargé qu'aux abords de la fin du voyage.
+
+- `reel.ts` a les chapitres, leur durée, leur date et l'horloge ; `lines.ts` les phrases ; `score.ts` les sons. `npm test` vérifie que le temps ne recule jamais, que les dates sont les bonnes et que chaque phrase reste assez longtemps pour être lue.
+- `cinema.ts` dit quelle image joue quel chapitre (`CAST`) et dessine chacune une fois à l'avance, hors de vue, pour que rien n'accroche. Une image est un `Canvas` (`optics.ts`) : un décor peint point par point, et des silhouettes par-dessus (`figures.ts`).
+- Tout y est calculé, sans photo : les terres de la jeune Terre n'appartiennent à aucune carte, et les animaux sont des silhouettes d'après les fossiles. Les deux derniers chapitres reprennent la Terre, Paris et la rue du voyage, dans l'autre sens (`homeward.ts`).
+
 Images et relevés, réduits et hébergés ici :
 
 - [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) et [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) (NASA Earth Observatory), [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) et [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (NASA's Scientific Visualization Studio, d'après ESA/Gaia/DPAC), le relief de [NOAA NCEI](https://www.ncei.noaa.gov) (exagéré dix fois environ) et le contour de [Natural Earth](https://www.naturalearthdata.com), dans le domaine public.
 - Mercure, Vénus, Mars, Jupiter, Saturne et ses anneaux, Neptune, les nuages et l'Europe vue de haut : [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recadrés, réduits et recolorés.
 
-Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les galaxies et la toile cosmique sont calculés : ils ressemblent aux vrais, ce ne sont pas des photos. Sans WebGL, l'expérience retombe sur un dessin en 2D.
+Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les galaxies et la toile cosmique sont calculés : ils ressemblent aux vrais, ce ne sont pas des photos. Sans WebGL, l'expérience retombe sur un dessin en 2D, film compris.
 
 ## Lettres muettes : la prononciation
 

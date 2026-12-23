@@ -183,6 +183,135 @@ body {
   color: #dbe6ff;
 }
 
+/* While something is being played, there is nothing to look for. */
+.is-showing :is(.finder, #share, #map, #again) {
+  display: none;
+}
+
+/* Somebody else's music, in the player of the site it comes from. */
+.player {
+  position: fixed;
+  z-index: 4;
+  right: var(--gutter);
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  width: 23.7rem;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  background: rgb(0 0 0 / 0.78);
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.player[hidden] {
+  display: none;
+}
+
+.player iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.35rem;
+  background: #000;
+}
+
+.player p {
+  margin: 0;
+}
+
+/* Everything that is not the show leaves with the hand, and comes back with it. */
+:is(.bar, .whereabouts, .room-actions) {
+  transition: opacity 0.6s;
+}
+
+.is-still :is(.bar, .whereabouts, .room-actions):not(:focus-within) {
+  opacity: 0;
+}
+
+.is-still,
+.is-still * {
+  cursor: none !important;
+}
+
+#source:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.karaoke {
+  position: fixed;
+  z-index: 3;
+  right: var(--gutter);
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--actions-height, 2.9rem) + 1.4rem);
+  left: var(--gutter);
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 0.2em #000, 0 0 0.7em rgb(0 0 0 / 0.85), 0 0 1.6em rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.karaoke[hidden] {
+  display: none;
+}
+
+.karaoke p {
+  margin: 0;
+  max-width: 34ch;
+}
+
+.karaoke p:empty {
+  display: none;
+}
+
+.karaoke-sung {
+  font-size: clamp(1.65rem, 3.3vw, 3.4rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.karaoke-sung span {
+  color: rgb(255 255 255 / 0.58);
+  transition: color 0.12s;
+}
+
+.karaoke-sung .is-past {
+  color: var(--song);
+}
+
+.karaoke-sung .is-now {
+  color: #fff;
+  text-shadow: 0 0 0.16em #000, 0 0 0.5em var(--song), 0 0 1.1em var(--song);
+}
+
+.karaoke .karaoke-meant {
+  max-width: 48ch;
+  font-size: clamp(1.1rem, 1.75vw, 1.8rem);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.karaoke-meant span {
+  color: rgb(255 255 255 / 0.7);
+  transition: color 0.25s;
+}
+
+.karaoke-meant .is-past {
+  color: #fff;
+}
+
+.karaoke .karaoke-note {
+  max-width: 42ch;
+  color: rgb(255 255 255 / 0.88);
+  font-size: clamp(1.05rem, 1.3vw, 1.35rem);
+  line-height: 1.4;
+}
+
 .whereabouts {
   position: fixed;
   z-index: 3;
@@ -383,6 +512,13 @@ body {
 }
 
 @media (max-width: 40rem) {
+  .player {
+    right: var(--gutter);
+    bottom: calc(var(--actions-height, 4rem) + 2.4rem);
+    left: var(--gutter);
+    width: auto;
+  }
+
   .finder {
     position: fixed;
     top: 6.2rem;
