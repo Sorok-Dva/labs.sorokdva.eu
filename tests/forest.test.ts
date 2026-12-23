@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { figure42 } from "../src/experiences/foret-procedurale/figure.ts"
 import { APPOINTMENTS, Patience } from "../src/experiences/foret-procedurale/patience.ts"
+import { figure42 } from "../src/shared/figure.ts"
 import { occasionOn } from "../src/shared/occasions.ts"
 
 const start = Date.UTC(2026, 11, 22, 12)

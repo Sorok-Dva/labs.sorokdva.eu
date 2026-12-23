@@ -1,7 +1,7 @@
 import "../shared/base.css"
 import "./hub.css"
 import * as THREE from "three"
-import { describeCrowd, describeTotal } from "../shared/attendance.ts"
+import { describeCrowd, describeKeepsake, describeTotal } from "../shared/attendance.ts"
 import type { Place } from "../shared/census.ts"
 import { countVisitor, readCensus, record, recordOnce } from "../shared/community.ts"
 import { createLangSwitch, createSoundToggle } from "../shared/chrome.ts"
@@ -12,10 +12,11 @@ import { occasionOn } from "../shared/occasions.ts"
 import { setAwayTitle } from "../shared/page.ts"
 import { attend } from "../shared/presence.ts"
 import { playNoise, playTone } from "../shared/sound.ts"
-import { SHARD_IDS, trail } from "../shared/trail.ts"
+import { keptLight, SHARD_IDS, trail } from "../shared/trail.ts"
 import { CABINET_SIZE, createCabinet, type Drawer, drawerOf } from "./cabinet.ts"
 import { type Experience, EXPERIENCES } from "./catalog.ts"
 import { createSpace } from "./space.ts"
+import type { Keepsake } from "./keepsake.ts"
 import { openCard, openTornPage, openWheel } from "./riddle.ts"
 import { Drifters, PinnedPointer, ShardSphere, ShyEyes, TornPage } from "./tricks.ts"
 import { whispers } from "./whispers.ts"
@@ -85,9 +86,21 @@ function buildIndex(): Map<string, HTMLLIElement> {
 
 const indexItems = buildIndex()
 
+let openHub: ((hub: Hub) => void) | null = null
+/** Never kept without WebGL: there is no sky then. */
+const readyHub = new Promise<Hub>((resolve) => (openHub = resolve))
+let isHung = false
+
+function hangKeepsake(): void {
+  if (isHung) return
+  isHung = true
+  void Promise.all([readyHub, import("./keepsake.ts")]).then(([hub, { Keepsake }]) => hub.hang(new Keepsake(keptLight()))).catch(() => (isHung = false))
+}
+
 attend("cabinet", (attendance, isPresent) => {
   const crowd = byId("crowd")
-  const lines = [describeCrowd(attendance, isPresent), describeTotal(attendance)].filter(Boolean)
+  if (attendance.gathered) hangKeepsake()
+  const lines = [describeKeepsake(attendance, keptLight() !== null), describeCrowd(attendance, isPresent), describeTotal(attendance)].filter(Boolean)
   crowd.replaceChildren(
     ...lines.map((text) => {
       const line = document.createElement("span")
@@ -168,6 +181,8 @@ class Hub {
   private realDrawer: Drawer | null = null
   private knob: THREE.Group | null = null
   private typed = ""
+  private keepsake: Keepsake | null = null
+  private pixelRatio = 1
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })
@@ -206,10 +221,28 @@ class Hub {
       if (beside) this.camera.setViewOffset(width, height, -width * 0.2, 0, width, height)
       else this.camera.clearViewOffset()
       this.camera.updateProjectionMatrix()
+      this.pixelRatio = ratio
+      this.alignKeepsake()
     })
     this.cameraPosition.copy(this.homePosition).multiplyScalar(1.35)
     this.bindPointer()
     startLoop((dt, time) => this.frame(dt, time))
+  }
+
+  hang(keepsake: Keepsake): void {
+    this.keepsake = keepsake
+    this.scene.add(keepsake.group)
+    this.alignKeepsake()
+  }
+
+  /** Seen from where the visitor stands when nothing is open. */
+  private alignKeepsake(): void {
+    if (!this.keepsake) return
+    const eye = this.camera.clone()
+    eye.position.copy(this.homePosition)
+    eye.lookAt(0, -0.05, 0)
+    eye.updateMatrixWorld()
+    this.keepsake.align(eye, innerWidth > 960, canvas.clientHeight, this.pixelRatio)
   }
 
   private addLights(): void {
@@ -584,6 +617,7 @@ class Hub {
   private frame(dt: number, time: number): void {
     const still = reducedMotion ? 0 : 1
     this.space.update(time * still)
+    this.keepsake?.update(dt, time * still)
     this.parallax.lerp(this.pointer, damping(2.4, dt))
 
     for (const drawer of this.cabinet.drawers) {
@@ -743,6 +777,7 @@ async function start(): Promise<void> {
     addShardLink(() => openWheel(() => trail.mendKnob()))
     return
   }
+  openHub?.(hub)
   addShardLink(() => hub.examineShards())
   if (occasionOn(new Date())) setTimeout(() => hub.celebrate(), 7000)
   if (import.meta.env.DEV) Object.assign(window, { hub })

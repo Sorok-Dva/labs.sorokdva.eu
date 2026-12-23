@@ -1,13 +1,15 @@
 import * as THREE from "three"
+import { figure42 } from "../../shared/figure.ts"
 import { reducedMotion } from "../../shared/loop.ts"
 import type { Occasion } from "../../shared/occasions.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
-import { figure42 } from "./figure.ts"
 import type { Forest, Plant } from "./forest.ts"
 import { paintRuin, RUIN_CANVAS } from "./ruin.ts"
 
 const CANDLES = 42
 const METEORS = 8
+/** Seconds a stubborn flame needs. */
+const RELIGHT = 6
 
 interface Home {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
@@ -117,9 +119,13 @@ export class Wonders {
   village = 0
   private readonly forest: Forest
   private readonly homes: Home[] = []
+  /** The one that did not go out with the others. */
+  private sleepless: Home | null = null
   private ruin: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null
   private candles: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null
   private readonly flames = new Float32Array(CANDLES).fill(1)
+  /** The candle that always comes back, once all of them have been blown out, and the time it still needs. */
+  private stubborn: { candle: number; wait: number } | null = null
   private constellation: THREE.Group | null = null
   private readonly meteors: Meteor[] = []
   private meteorTimer = 1.5
@@ -132,6 +138,29 @@ export class Wonders {
 
   get candlesLeft(): number {
     return this.occasion === "birthday" ? this.flames.reduce((sum, flame) => sum + (flame > 0.5 ? 1 : 0), 0) : 0
+  }
+
+  /** Lets one window stay lit, on the trunk of a tree that nothing hides: branches lose their leaves. */
+  keepOne(): void {
+    const { aspect } = this.forest
+    const isInSight = ({ mesh, aside }: Home) => !aside && mesh.material.opacity > 0.3 && Math.abs(mesh.position.x) < aspect * 0.86 && Math.abs(mesh.position.y) < 0.74
+    this.sleepless = this.homes.filter(isInSight).sort((a, b) => b.plant.layer - a.plant.layer || Math.abs(b.mesh.position.x) - Math.abs(a.mesh.position.x))[0] ?? null
+  }
+
+  get hasSleepless(): boolean {
+    return this.sleepless !== null
+  }
+
+  /** Where the window that stayed lit is. */
+  get lantern(): { x: number; y: number } | null {
+    return this.sleepless && this.village === 0 ? this.sleepless.mesh.position : null
+  }
+
+  /** Where the flame that came back is. */
+  get flame(): { x: number; y: number } | null {
+    if (this.occasion !== "birthday" || !this.candles || !this.stubborn || this.flames[this.stubborn.candle] < 0.5) return null
+    const position = this.candles.geometry.getAttribute("position")
+    return { x: position.getX(this.stubborn.candle), y: position.getY(this.stubborn.candle) }
   }
 
   private buildVillage(): void {
@@ -180,6 +209,7 @@ export class Wonders {
     if (occasion?.includes("forty-two") && !this.constellation) this.buildConstellation()
     if (occasion === "four-two-forty-two") this.meteorsLeft = 42
     if (occasion === "birthday") this.flames.fill(1)
+    this.stubborn = null
   }
 
   private buildCandles(): void {
@@ -215,7 +245,15 @@ export class Wonders {
       const isClose = Math.abs(position.getX(i) - x) < 0.11 && Math.abs(position.getY(i) - y) < 0.2
       if (isClose && this.flames[i] > 0.5 && Math.random() < 0.8) this.flames[i] = 0
     }
-    return before > 0 && this.candlesLeft === 0
+    if (this.stubborn) {
+      if (before && !this.candlesLeft) this.stubborn.wait = 1.2
+      return false
+    }
+    if (!before || this.candlesLeft) return false
+    // The one closest to the middle.
+    const middles = Array.from({ length: CANDLES }, (_, i) => i).sort((a, b) => Math.abs(position.getX(a)) - Math.abs(position.getX(b)))
+    this.stubborn = { candle: middles[0], wait: RELIGHT }
+    return true
   }
 
   /** Forty-two stars, and the lines that every civilisation ends up drawing between them. */
@@ -267,7 +305,7 @@ export class Wonders {
     if (this.village > 0.01 && !this.homes.length) this.buildVillage()
     for (const home of this.homes) {
       const { mesh, plant } = home
-      const isLit = plant !== forest.home && this.village > home.delay * 0.96 + 0.02
+      const isLit = home === this.sleepless || (plant !== forest.home && this.village > home.delay * 0.96 + 0.02)
       const flicker = 0.93 + Math.sin(time * 6 + home.phase) * 0.05
       mesh.material.opacity = lerp(mesh.material.opacity, isLit ? home.strength * flicker : 0, damping(isLit ? 2.5 : 9, dt))
       mesh.visible = mesh.material.opacity > 0.01
@@ -278,6 +316,11 @@ export class Wonders {
     }
 
     if (this.ruin?.visible) this.ruin.material.opacity = Math.min(1, this.ruin.material.opacity + dt / 4)
+
+    if (this.stubborn && this.stubborn.wait > 0) {
+      this.stubborn.wait -= dt
+      if (this.stubborn.wait <= 0) this.flames[this.stubborn.candle] = 1
+    }
 
     if (this.candles) {
       const { uniforms } = this.candles.material

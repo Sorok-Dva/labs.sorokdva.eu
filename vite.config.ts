@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { basename, dirname, resolve } from "node:path"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { createCensusApi } from "./server/api.ts"
+import { Gatherings } from "./server/gathering.ts"
 import { Presence } from "./server/presence.ts"
 import { RoadStore } from "./server/road.ts"
 import { CensusStore } from "./server/store.ts"
@@ -84,7 +85,8 @@ function localCensus(): Plugin {
     const file = resolve(root, "data/development.sqlite")
     const store = new CensusStore(file)
     const road = new RoadStore(file)
-    const answer = createCensusApi(store, new Presence(), road)
+    const presence = new Presence()
+    const answer = createCensusApi(store, presence, road, null, new Gatherings(presence, store, null, { rest: 0, settle: 0 }))
     middlewares.use((request, response, next) => {
       answer(request, response).then((isHandled) => !isHandled && next(), next)
     })

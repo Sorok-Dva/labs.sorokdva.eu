@@ -1,9 +1,9 @@
 import * as THREE from "three"
+import { figure42 } from "../../shared/figure.ts"
 import { clamp, damping, lerp, smoothstep, TAU } from "../../shared/math.ts"
 import { createRandom, type Random } from "../../shared/random.ts"
 import { drawShard } from "../../shared/trail.ts"
 import { BEAST_CANVAS, Beast } from "./beast.ts"
-import { figure42 } from "./figure.ts"
 import { paintGround, paintTree, TREE_TEXTURE } from "./botany.ts"
 
 const LAYERS = [

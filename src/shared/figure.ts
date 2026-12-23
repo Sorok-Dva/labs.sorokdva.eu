@@ -1,4 +1,4 @@
-import { TAU } from "../../shared/math.ts"
+import { TAU } from "./math.ts"
 
 type Point = [number, number]
 

@@ -1,3 +1,5 @@
+import type { Gathered, Gathering } from "./gathering.ts"
+
 /**
  * What the cabinet counts about its visitors, shared by the pages and by the server.
  * An answer is only ever a column of a histogram: nobody is described, columns get taller.
@@ -108,6 +110,8 @@ export interface Attendance {
   /** Everybody who ever touched something. */
   visitors: number
   since: string
+  gathering?: Gathering
+  gathered?: Gathered
 }
 
 /** Fewer people than this say nothing about a crowd, and could be recognised in it. */

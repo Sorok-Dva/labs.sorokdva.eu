@@ -26,6 +26,17 @@ export function describeTotal({ visitors, since }: Attendance): string {
   return t(`${formatNumber(visitors)} visiteur${visitors > 1 ? "s" : ""} depuis l’ouverture, le ${day}.`, `${formatNumber(visitors)} visitor${visitors === 1 ? "" : "s"} since the opening, on ${day}.`)
 }
 
+/** What is left of the times when enough people were there at once. */
+export function describeKeepsake({ gathered }: Attendance, wasThere: boolean): string {
+  if (!gathered) return ""
+  const day = formatDay(gathered.first)
+  return [
+    t(`42 étoiles de plus dans ce ciel depuis le ${day}.`, `42 more stars in this sky since ${day}.`),
+    gathered.times > 1 ? t(`On les a rallumées ${formatNumber(gathered.times)} fois.`, `They have been relit ${formatNumber(gathered.times)} times.`) : "",
+    wasThere ? t("L’une d’elles est la vôtre.", "One of them is yours.") : "",
+  ].filter(Boolean).join(" ")
+}
+
 /** The other people in the same place. Empty when there is nobody else. */
 export function describeCompany({ here }: Attendance, where: Place, isPresent: boolean): string {
   const others = (here[where] ?? 0) - Number(isPresent)

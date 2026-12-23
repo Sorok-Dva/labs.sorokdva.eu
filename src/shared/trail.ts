@@ -1,5 +1,6 @@
 import type { QuestionId } from "./census.ts"
 import { record } from "./community.ts"
+import { LIGHTS } from "./gathering.ts"
 import { t } from "./i18n.ts"
 import { TAU } from "./math.ts"
 import { playTone } from "./sound.ts"
@@ -10,6 +11,8 @@ import { playTone } from "./sound.ts"
  * The hunt itself is kept in this browser only. The census (community.ts) receives anonymous counts of the traits.
  */
 const STORAGE_KEY = "labs:trail"
+/** Kept apart: it is written in the middle of another page, by whoever was there. */
+const LIGHT_KEY = "labs:light"
 
 export const SHARD_IDS = ["microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes"] as const
 export type ShardId = (typeof SHARD_IDS)[number]
@@ -120,7 +123,30 @@ export const trail = {
   reset(): void {
     Object.assign(state, { found: [], traits: {}, ...EMPTY })
     save()
+    try {
+      localStorage.removeItem(LIGHT_KEY)
+    } catch {
+      // Nothing was kept either.
+    }
   },
+}
+
+/** Which of the lights belongs to this visitor, if they were there. Only this browser knows. */
+export function keptLight(): number | null {
+  try {
+    const light = Number(localStorage.getItem(LIGHT_KEY) ?? -1)
+    return Number.isInteger(light) && light >= 0 && light < LIGHTS ? light : null
+  } catch {
+    return null
+  }
+}
+
+export function keepLight(light: number): void {
+  try {
+    localStorage.setItem(LIGHT_KEY, String(light))
+  } catch {
+    // The visitor will have to remember it alone.
+  }
 }
 
 export function recordTrait(key: keyof Traits, value: number, keep: "lowest" | "highest" | "latest" | "sum"): void {

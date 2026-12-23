@@ -150,8 +150,18 @@ export class Feed {
     this.say("🕯️ Le cabinet vient d’ouvrir.")
   }
 
-  private say(line: string): void {
-    if (this.lines.length >= MAX_WAITING) this.missed++
+  gathered(times: number): void {
+    this.say(`🌟 **Quarante-deux personnes sont là en même temps.** Les étoiles se rallument${times > 1 ? `, pour la ${times}e fois` : ", pour la première fois"}.`, true)
+  }
+
+  parted(hands: number, touches: number, hasChorus: boolean): void {
+    const shone = hands > 1 ? `${hands} personnes ont fait briller la leur, ${touches.toLocaleString("fr-FR")} fois en tout.` : hands ? "Une seule personne a fait briller la sienne." : "Personne n’a osé toucher la sienne."
+    this.say(`🌌 Les quarante-deux lumières sont reparties. ${shone}${hasChorus ? " **Elles ont même brillé toutes ensemble.**" : ""}`, true)
+  }
+
+  /** What is rare is told even in the middle of a flood. */
+  private say(line: string, isRare = false): void {
+    if (this.lines.length >= MAX_WAITING && !isRare) this.missed++
     else this.lines.push(`<t:${Math.floor(Date.now() / 1000)}:T> ${line}`)
     this.plan(PAUSE)
   }
