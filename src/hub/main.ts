@@ -5,17 +5,28 @@ import { describeCrowd, describeKeepsake, describeTotal } from "../shared/attend
 import type { Place } from "../shared/census.ts"
 import { countVisitor, readCensus, record, recordOnce } from "../shared/community.ts"
 import { createLangSwitch, createSoundToggle } from "../shared/chrome.ts"
+import { visit } from "../shared/follow.ts"
 import { formatNumber, localizeDocument, t } from "../shared/i18n.ts"
 import { fitCanvas, reducedMotion, startLoop } from "../shared/loop.ts"
 import { damping, lerp } from "../shared/math.ts"
 import { occasionOn } from "../shared/occasions.ts"
+import { openOpinion, pendingOpinion } from "../shared/opinion.ts"
 import { setAwayTitle } from "../shared/page.ts"
 import { attend } from "../shared/presence.ts"
+import { askOnce } from "../shared/privacy.ts"
 import { playNoise, playTone } from "../shared/sound.ts"
+import type { Experience as StagedExperience } from "../shared/stages.ts"
+import { keeper } from "../shared/keeper.ts"
 import { keptLight, SHARD_IDS, trail } from "../shared/trail.ts"
+import type { Act } from "../keeper/act.ts"
+import type { FurnitureView } from "../keeper/view.ts"
+import { Board, keyOf } from "./board.ts"
 import { CABINET_SIZE, createCabinet, type Drawer, drawerOf } from "./cabinet.ts"
 import { type Experience, EXPERIENCES } from "./catalog.ts"
+import { BOOK, isBookOut } from "../livre-d-or/letters.ts"
+import { ClosedBook } from "./guestbook.ts"
 import { createSpace } from "./space.ts"
+import type { FlatFurniture } from "./flat.ts"
 import type { Keepsake } from "./keepsake.ts"
 import { openCard, openTornPage, openWheel } from "./riddle.ts"
 import { Drifters, PinnedPointer, ShardSphere, ShyEyes, TornPage } from "./tricks.ts"
@@ -43,6 +54,8 @@ const indexElement = byId("index")
 
 localizeDocument()
 countVisitor()
+visit("cabinet")
+askOnce()
 byId("tools").append(createSoundToggle(), createLangSwitch())
 
 let captionTimer = 0
@@ -86,6 +99,10 @@ function buildIndex(): Map<string, HTMLLIElement> {
 
 const indexItems = buildIndex()
 
+let currentHub: Hub | null = null
+/** Told how many others are here, once the lamp can show them. */
+let onAttendance: (others: number) => void = () => {}
+let others = 0
 let openHub: ((hub: Hub) => void) | null = null
 /** Never kept without WebGL: there is no sky then. */
 const readyHub = new Promise<Hub>((resolve) => (openHub = resolve))
@@ -100,6 +117,8 @@ function hangKeepsake(): void {
 attend("cabinet", (attendance, isPresent) => {
   const crowd = byId("crowd")
   if (attendance.gathered) hangKeepsake()
+  others = Object.values(attendance.here).reduce((sum, count) => sum + count, 0) - Number(isPresent)
+  onAttendance(others)
   const lines = [describeKeepsake(attendance, keptLight() !== null), describeCrowd(attendance, isPresent), describeTotal(attendance)].filter(Boolean)
   crowd.replaceChildren(
     ...lines.map((text) => {
@@ -151,6 +170,7 @@ class Hub {
   private readonly shards = new ShardSphere()
   private readonly page = new TornPage()
   private readonly captive = new PinnedPointer()
+  private readonly book = new ClosedBook(CABINET_SIZE.top, isBookOut())
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2(0, 0)
   private readonly parallax = new THREE.Vector2()
@@ -182,6 +202,12 @@ class Hub {
   private knob: THREE.Group | null = null
   private typed = ""
   private keepsake: Keepsake | null = null
+  readonly board = new Board((key) => this.pullByName(key))
+  /** The second half of the hunt, once it has begun. */
+  private act: Act | null = null
+  private view: FurnitureView | null = null
+  private readonly lights: THREE.Light[] = []
+  private isFollowing = false
   private pixelRatio = 1
 
   constructor() {
@@ -198,7 +224,7 @@ class Hub {
     this.mini = this.cabinet.root.clone(true)
     this.mini.scale.setScalar(0.13)
 
-    this.rig.add(this.cabinet.root)
+    this.rig.add(this.cabinet.root, this.book.group)
     this.scene.add(this.space.group, this.rig, this.drifters.group)
     this.addLights()
     this.furnishTricks()
@@ -260,6 +286,49 @@ class Hub {
     const fill = new THREE.DirectionalLight("#7cc4ff", 0.7)
     fill.position.set(7, -1.5, 5)
     this.scene.add(key, rim, fill, this.lamp)
+    this.lights.push(key, rim, fill)
+  }
+
+  /** The furniture is lent to the second half of the hunt. */
+  lend(act: Act, View: typeof FurnitureView): FurnitureView {
+    this.act = act
+    this.view = new View(
+      {
+        scene: this.scene,
+        camera: this.camera,
+        canvas,
+        rig: this.rig,
+        body: this.cabinet.root,
+        small: this.mini,
+        drawers: this.cabinet.drawers,
+        lights: this.lights,
+        homeYaw: HOME_YAW,
+        home: () => ({ position: this.homePosition.clone(), target: new THREE.Vector3(0, -0.05, 0), shift: innerWidth > 960 ? new THREE.Vector2(-0.2, 0) : new THREE.Vector2(0, 0.19) }),
+        isOpen: (kind) => this.active?.spec.kind === kind,
+        close: () => this.close(),
+      },
+      act,
+    )
+    return this.view
+  }
+
+  private pullByName(key: string): void {
+    const drawer = this.cabinet.drawers.find(({ spec }) => keyOf(spec) === key)
+    if (!drawer) return
+    this.activate(drawer)
+    this.board.refresh()
+    this.board.announce(this.act?.shapeOf(key) ?? "")
+  }
+
+  /** Follows the focus of the keyboard on the furniture. */
+  private outlineDrawer(): void {
+    const drawer = this.board.focused && this.cabinet.drawers.find(({ spec }) => keyOf(spec) === this.board.focused)
+    if (!drawer) return
+    const box = canvas.getBoundingClientRect()
+    const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => drawer.group.localToWorld(new THREE.Vector3((x * drawer.width) / 2, (y * drawer.height) / 2, 0.08)).project(this.camera)))
+    const [xs, ys] = [corners.map(({ x }) => box.left + ((x + 1) / 2) * box.width), corners.map(({ y }) => box.top + ((1 - y) / 2) * box.height)]
+    const [left, top] = [Math.min(...xs), Math.min(...ys)]
+    this.board.frame({ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top })
   }
 
   private furnishTricks(): void {
@@ -300,19 +369,32 @@ class Hub {
     addEventListener("pointermove", (event) => {
       locate(event)
       if (event.pointerType !== "mouse") return
-      const inScene = event.target === canvas
+      const inScene = event.target === canvas && !this.view?.isTelling
+      this.book.isHovered = inScene && this.isOnBook()
       this.setHovered(inScene ? this.pickDrawer() : null)
     })
     canvas.addEventListener("pointerdown", (event) => {
       pressX = event.clientX
       pressY = event.clientY
+      locate(event)
+      this.raycaster.setFromCamera(this.pointer, this.camera)
+      if (!this.view?.press(this.raycaster, event.clientX)) return
+      canvas.setPointerCapture(event.pointerId)
+      canvas.classList.add("is-holding")
+    })
+    canvas.addEventListener("pointermove", (event) => this.view?.drag(event.clientX))
+    for (const kind of ["pointerup", "pointercancel"] as const) canvas.addEventListener(kind, () => {
+      this.view?.release()
+      canvas.classList.remove("is-holding")
     })
     canvas.addEventListener("click", (event) => {
       this.isTouch = (event as PointerEvent).pointerType === "touch"
       if (Math.hypot(event.clientX - pressX, event.clientY - pressY) > 12) return
       locate(event as PointerEvent)
       const drawer = this.pickDrawer()
-      if (drawer) this.activate(drawer)
+      if (this.view?.touch(this.raycaster)) return
+      if (this.isOnBook()) this.openBook()
+      else if (drawer) this.activate(drawer)
       else this.close()
     })
     addEventListener("keydown", (event) => {
@@ -328,9 +410,45 @@ class Hub {
     return (hit && drawerOf.get(hit.object)) ?? null
   }
 
+  readCard(): void {
+    openCard(
+      () => this.realDrawer?.relabel(t("Vous", "You")),
+      () => this.putBook(),
+      (card) => this.act?.furnishCard(card),
+    )
+  }
+
+  /** Somebody new is in the collection: the book they can sign is put on the furniture. */
+  private putBook(): void {
+    this.close()
+    window.setTimeout(() => this.book.arrive(() => {
+      this.yawKick += 0.02
+      playNoise({ frequency: 190, duration: 0.18, gain: 0.7 })
+      playTone({ frequency: 392, duration: 1.4, gain: 0.06, type: "triangle" })
+      showBookLink()
+      void beginSecondAct()
+      say(t("Quelqu’un a posé un livre sur le meuble.", "Somebody has put a book on the furniture."))
+    }), 900)
+  }
+
+  private isOnBook(): boolean {
+    if (!this.book.isThere) return false
+    this.raycaster.setFromCamera(this.pointer, this.camera)
+    return this.raycaster.intersectObject(this.book.group, true).length > 0
+  }
+
+  private openBook(): void {
+    if (this.leaving) return
+    this.leaving = true
+    this.close()
+    this.book.open()
+    playNoise({ frequency: 900, duration: 0.3, gain: 0.2, q: 0.6 })
+    this.leave(BOOK)
+  }
+
   private setHovered(drawer: Drawer | null): void {
     this.hovered = drawer
-    canvas.style.cursor = drawer ? "pointer" : ""
+    canvas.style.cursor = this.view?.isUnder(this.raycaster) ? "grab" : drawer || this.book.isHovered ? "pointer" : ""
   }
 
   private slide(): void {
@@ -362,6 +480,8 @@ class Hub {
   private activate(drawer: Drawer): void {
     const wasOpen = this.active === drawer
     recordOnce("first-drawer", drawer.spec.experience?.id ?? drawer.spec.kind)
+    // Opened twice, most drawers lead somewhere: they only sound when they are pulled.
+    if (!wasOpen || drawer.spec.kind === "stuck") this.act?.pulled(keyOf(drawer.spec))
     switch (drawer.spec.kind) {
       case "experience":
         if (wasOpen) this.enter(drawer.spec.experience!)
@@ -389,16 +509,17 @@ class Hub {
         }
         this.open(drawer)
         this.stared = this.trusted = 0
-        void readCensus().then((census) => (this.secrets = whispers(census)))
+        void readCensus().then((census) => (this.secrets = [...(this.act?.whispers() ?? []), ...whispers(census)]))
         return
       case "recursive":
         if (wasOpen) this.startDive()
         else {
           this.open(drawer)
-          say(t("Un cabinet. Rouvrez-le pour entrer dedans.", "A cabinet. Click again to go inside."))
+          say(this.act?.describeSmall() ?? t("Un cabinet. Rouvrez-le pour entrer dedans.", "A cabinet. Click again to go inside."))
         }
         return
       case "empty":
+        if (wasOpen && this.act) return this.act.examineMarks()
         if (wasOpen && trail.found.length) return this.examineShards()
         if (wasOpen) return this.close()
         this.open(drawer)
@@ -416,7 +537,8 @@ class Hub {
 
   private describeEmptyDrawer(): void {
     const count = trail.found.length
-    if (trail.knobMended) say(t("Vide, pour de bon cette fois.", "Empty, for good this time."))
+    if (this.act) say(this.act.describeEmptyDrawer())
+    else if (trail.knobMended) say(t("Vide, pour de bon cette fois.", "Empty, for good this time."))
     else if (!count) say(t("Vide. Quelque chose de rond y a laissé une trace.", "Empty. Something round left a mark in it."))
     else if (!trail.knobBroken) say(t("Les éclats d’une poignée que vous n’avez pas encore cassée. Rouvrez pour les examiner.", "Shards of a knob you have not broken yet. Click again to examine them."))
     else say(t(`${count} éclat${count > 1 ? "s" : ""} sur 6. Rouvrez pour les examiner.`, `${count} shard${count > 1 ? "s" : ""} out of 6. Click again to examine them.`))
@@ -452,7 +574,7 @@ class Hub {
       this.open(drawer)
       drawer.stiffness = 16
       say(t("Il n’a jamais été faux. Il attendait d’avoir quelqu’un à mettre dedans.", "It was never fake. It was waiting to have someone to put inside."))
-      window.setTimeout(() => this.active === drawer && openCard(() => drawer.relabel(t("Vous", "You"))), 3600)
+      window.setTimeout(() => this.active === drawer && this.readCard(), 3600)
       return
     }
     const placement = drawer.knobs[0]?.matrixWorld.clone()
@@ -603,14 +725,19 @@ class Hub {
     recordOnce("first-drawer", experience.id)
     this.openExperience(experience.id)
     this.slide()
+    this.leave(experience.path)
+  }
+
+  private leave(path: string): void {
     veil.style.setProperty("--veil", "var(--space)")
     veil.classList.add("is-closing")
-    window.setTimeout(() => (location.href = experience.path), reducedMotion ? 60 : 640)
+    window.setTimeout(() => (location.href = path), reducedMotion ? 60 : 640)
   }
 
   /** The page can come back from the browser cache exactly as it was left. */
   reset(): void {
     this.leaving = false
+    this.book.close()
     veil.classList.remove("is-closing")
   }
 
@@ -621,9 +748,11 @@ class Hub {
     this.parallax.lerp(this.pointer, damping(2.4, dt))
 
     for (const drawer of this.cabinet.drawers) {
-      if (drawer !== this.active) drawer.target = drawer === this.hovered && drawer.spec.kind !== "fake" && drawer.spec.kind !== "stuck" ? 0.085 : 0
+      if (drawer !== this.active) drawer.target = drawer === this.hovered && drawer.spec.kind !== "fake" && drawer.spec.kind !== "stuck" ? 0.085 : (this.view?.restOf(drawer) ?? 0)
       drawer.update(dt, time)
     }
+    this.view?.update(dt, time)
+    this.book.update(dt)
     this.updateEyes(dt, time)
     this.shards.update(time, trail.found.length, trail.knobMended)
     this.page.group.visible = trail.noConvinced
@@ -632,19 +761,39 @@ class Hub {
     this.captive.update(time * still, this.parallax)
     // The visitor's pointer cannot be both in the drawer and on the screen.
     if (trail.knobMended) canvas.style.cursor = this.active === this.realDrawer ? "none" : this.hovered ? "pointer" : ""
-    this.mini.rotation.y = this.diving ? lerp(this.mini.rotation.y, 0, damping(6, dt)) : Math.sin(time * 0.5) * 0.35
+    if (this.diving || !this.view) this.mini.rotation.y = this.diving ? lerp(this.mini.rotation.y, 0, damping(6, dt)) : Math.sin(time * 0.5) * 0.35
     this.drifters.update(dt)
 
     this.kick *= 1 - damping(7, dt)
     this.yawKick *= 1 - damping(1.6, dt)
     const shake = this.kick * Math.sin(time * 62) * 0.05
     this.rig.position.set(shake, Math.sin(time * 0.55) * 0.055 * still - this.kick * 0.03, 0)
-    this.rig.rotation.set(Math.sin(time * 0.37) * 0.012 * still, HOME_YAW + this.parallax.x * 0.1 * still + this.yawKick, Math.sin(time * 0.43) * 0.014 * still + shake * 0.3)
+    this.rig.rotation.set(Math.sin(time * 0.37) * 0.012 * still, HOME_YAW + this.parallax.x * 0.1 * still + this.yawKick + (this.view?.yaw ?? 0), Math.sin(time * 0.43) * 0.014 * still + shake * 0.3)
     this.rig.updateMatrixWorld()
 
-    this.moveCamera(dt)
+    if (!this.followStory()) this.moveCamera(dt)
+    this.outlineDrawer()
     this.renderer.render(this.scene, this.camera)
     canvas.classList.add("is-ready")
+  }
+
+  /** While the furniture turns round, the camera is not the visitor's. */
+  private followStory(): boolean {
+    const shot = this.view?.shot()
+    const { clientWidth: width, clientHeight: height } = canvas
+    if (!shot) {
+      if (this.isFollowing && innerWidth > 960) this.camera.setViewOffset(width, height, -width * 0.2, 0, width, height)
+      this.isFollowing = false
+      return false
+    }
+    this.isFollowing = true
+    this.cameraPosition.copy(shot.position)
+    this.cameraTarget.copy(shot.target)
+    this.camera.position.copy(shot.position)
+    this.camera.lookAt(shot.target)
+    this.camera.setViewOffset(width, height, width * shot.shift.x, height * shot.shift.y, width, height)
+    this.lamp.intensity = 0
+    return true
   }
 
   private updateEyes(dt: number, time: number): void {
@@ -685,6 +834,7 @@ class Hub {
       this.focus.lerp(point, this.leaving ? 1 : 0.3)
       position.lerp(point, closeness)
       position.y += this.leaving ? 0.1 : 0.35
+      if (this.active.spec.kind === "recursive" && !this.diving) this.view?.approach(position, this.focus)
     }
     if (this.diving) {
       this.dive += dt / 1.5
@@ -701,7 +851,9 @@ class Hub {
     this.camera.position.copy(this.cameraPosition)
     this.camera.lookAt(this.cameraTarget)
 
-    const power = this.active ? 2.6 * Math.min(1, this.active.open) : 0
+    const isClose = this.view !== null && this.active?.spec.kind === "recursive"
+    document.body.classList.toggle("is-close", isClose && !this.diving)
+    const power = this.active ? (isClose ? 0.5 : 2.6) * Math.min(1, this.active.open) : 0
     this.lamp.intensity = lerp(this.lamp.intensity, power, damping(6, dt))
     if (this.active) this.active.content.getWorldPosition(this.lamp.position).add(new THREE.Vector3(0, 0.35, 0.25))
   }
@@ -728,10 +880,32 @@ registerLink.className = "text-button"
 registerLink.href = "/registre/"
 registerLink.textContent = t("Ce que font les autres", "What the others do")
 hubLinks.append(registerLink)
+if (isBookOut()) showBookLink()
 indexElement.parentElement!.after(hubLinks)
 
+function showBookLink(): void {
+  const link = document.createElement("a")
+  link.className = "text-button"
+  link.href = BOOK
+  link.textContent = t("Livre d’or", "Guestbook")
+  hubLinks.append(link)
+}
+
+/** Whoever comes back from an experience can still say what they thought of it. */
+function offerOpinion(): void {
+  const experience = EXPERIENCES.find(({ id }) => id === pendingOpinion())
+  if (!experience) return
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "text-button"
+  button.textContent = t(`Votre avis sur « ${experience.title} »`, `Your opinion on “${experience.title}”`)
+  button.addEventListener("click", () => openOpinion(experience.id as StagedExperience, experience.title, () => button.remove()))
+  hubLinks.append(button)
+}
+offerOpinion()
+
 /** A way to the shards that needs neither the 3D scene nor a mouse. */
-function addShardLink(examine: () => void): void {
+function addShardLink(examine: () => void, readCard: () => void): void {
   if (!trail.found.length && !trail.knobMended) return
   const button = document.createElement("button")
   button.type = "button"
@@ -741,12 +915,40 @@ function addShardLink(examine: () => void): void {
     : trail.knobMended
       ? t("La poignée est revenue sur « Vrai »", "The knob is back on “Real”")
       : t(`Éclats trouvés : ${trail.found.length} sur ${SHARD_IDS.length}`, `Shards found: ${trail.found.length} of ${SHARD_IDS.length}`)
-  button.addEventListener("click", () => (trail.knobMended ? openCard(() => {}) : examine()))
+  button.addEventListener("click", () => (trail.knobMended ? readCard() : examine()))
   hubLinks.append(button)
 }
 
+/** Whoever has finished the first half of the hunt can start the second one. Nothing of it is downloaded before. */
+let act: Promise<Act> | null = null
+let flat: FlatFurniture | null = null
+function beginSecondAct(hub: Hub | null = currentHub): Promise<Act> {
+  return (act ??= (async () => {
+    const { Act } = await import("../keeper/act.ts")
+    const begun = new Act({ say, links: hubLinks, places: EXPERIENCES, onKeeper: describePlace })
+    if (hub) {
+      const { FurnitureView } = await import("../keeper/view.ts")
+      const view = hub.lend(begun, FurnitureView)
+      onAttendance = (others) => view.gather(others)
+      onAttendance(others)
+      hub.board.element.after(begun.controls)
+    } else if (flat) {
+      const { FlatView } = await import("../keeper/flat_view.ts")
+      flat.act = begun
+      begun.view = new FlatView(flat, () => begun.refresh())
+      flat.board.element.after(begun.controls)
+    }
+    return begun
+  })())
+}
+
+function describePlace(): void {
+  if (keeper.read().since) byId("lede").textContent = t("Des expériences à ouvrir dans le navigateur. C’est vous qui regardez, maintenant.", "Things to open right here in the browser. You are the one looking after them now.")
+  else if (trail.finished) byId("lede").textContent = t("Des expériences à ouvrir dans le navigateur. Vous faites maintenant partie de la collection.", "Things to open right here in the browser. You are now part of the collection.")
+}
+
 function greet(): void {
-  if (trail.finished) byId("lede").textContent = t("Des expériences à ouvrir dans le navigateur. Vous faites maintenant partie de la collection.", "Things to open right here in the browser. You are now part of the collection.")
+  describePlace()
   const occasion = occasionOn(new Date())
   const hour = new Date().getHours()
   if (occasion === "birthday") say(t("Aujourd’hui, Sorok-Dva a quarante-deux ans. Il y a des bougies dans la forêt.", "Today, Sorok-Dva turns forty-two. There are candles in the forest."))
@@ -773,12 +975,29 @@ async function start(): Promise<void> {
   } catch (error) {
     // Without WebGL the list of experiences is still a complete home page.
     console.warn(error)
-    canvas.remove()
-    addShardLink(() => openWheel(() => trail.mendKnob()))
+    const { FlatFurniture } = await import("./flat.ts")
+    const furniture = (flat = new FlatFurniture({
+      say,
+      onFinished() {
+        showBookLink()
+        void beginSecondAct()
+      },
+    }))
+    canvas.replaceWith(furniture.board.element)
+    addShardLink(
+      () => furniture.examineShards(),
+      () => furniture.readCard(),
+    )
+    await resumeHunt()
     return
   }
+  currentHub = hub
+  hubLinks.after(hub.board.element)
   openHub?.(hub)
-  addShardLink(() => hub.examineShards())
+  addShardLink(
+    () => hub.examineShards(),
+    () => hub.readCard(),
+  )
   if (occasionOn(new Date())) setTimeout(() => hub.celebrate(), 7000)
   if (import.meta.env.DEV) Object.assign(window, { hub })
 
@@ -795,6 +1014,21 @@ async function start(): Promise<void> {
   addEventListener("pageshow", () => hub.reset())
   const requested = location.hash.slice(1)
   if (requested) hub.openExperience(requested)
+  await resumeHunt()
 }
 
+/** Picks the second half of the hunt up where it was left, and whatever somebody has lent. */
+async function resumeHunt(): Promise<void> {
+  const isLent = location.hash.startsWith("#plate=")
+  if (trail.finished) {
+    const begun = await beginSecondAct()
+    if (isLent) begun.showPlates((await import("../keeper/plates.ts")).plateInAddress())
+  } else if (isLent) {
+    const { openPlates, plateInAddress } = await import("../keeper/plates.ts")
+    openPlates(plateInAddress())
+  }
+}
+
+// A lent plate can be opened from a page that is already there.
+addEventListener("hashchange", () => void resumeHunt())
 void start()

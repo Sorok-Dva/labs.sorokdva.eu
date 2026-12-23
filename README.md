@@ -1,6 +1,6 @@
 # Labs, cabinet de curiosités numériques
 
-Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, quatorze expériences plein écran et un registre anonyme de ce que font les visiteurs.
+Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, douze expériences plein écran et un registre anonyme de ce que font les visiteurs.
 
 ```sh
 npm install
@@ -11,7 +11,7 @@ npm run preview   # sert build/ en local
 npm run census    # le serveur du registre, en production
 ```
 
-`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. Les seules requêtes du site sont `/api/census`, `/api/presence`, `/api/road` et `/api/moment`, sur le même domaine.
+`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. Les seules requêtes du site sont `/api/census`, `/api/presence`, `/api/road`, `/api/moment`, `/api/visit`, `/api/opinion` et `/api/guestbook`, sur le même domaine.
 
 ## Le registre (statistiques de la communauté)
 
@@ -34,14 +34,45 @@ Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, 
 
 **La file du bouchon fantôme.** Chaque visiteur suit la voiture du précédent, puis la sienne est suivie par le suivant. Le serveur garde pour cela 91 positions par trajet (une toutes les demi-secondes) et sa place dans la file, sans date, sans reçu et sans lien avec le registre. Il refuse un trajet impossible : trop rapide, en marche arrière, à travers la voiture de devant ou trop loin d'elle. Après 22 conducteurs, une nouvelle file commence, et seules les trois dernières sont gardées. Le trajet d'un visiteur sorti du registre n'est pas envoyé.
 
-**Le fil.** Avec `LABS_FEED`, le serveur raconte en direct ce qui se passe dans un salon Discord : une arrivée, une première réponse, un trajet, un secret trouvé (`server/feed.ts`). Il dit toujours « quelqu'un » : ni adresse, ni numéro, ni mot tapé. Les messages partent groupés, toutes les cinq secondes au plus. L'adresse du webhook est un secret : elle ne vit que dans l'environnement du serveur, jamais dans le dépôt, la page ou les journaux. Sans elle, il n'y a pas de fil. Qui sort du registre n'y apparaît plus.
+**Le fil.** Avec `LABS_FEED`, le serveur raconte en direct ce qui se passe dans un salon Discord : une arrivée, une première réponse, un trajet, un secret trouvé (`server/feed.ts`). Il dit toujours « quelqu'un » : ni adresse, ni numéro, ni nom d'étoile, ni mot tapé. Les messages partent groupés, toutes les cinq secondes au plus. L'adresse du webhook est un secret : elle ne vit que dans l'environnement du serveur, jamais dans le dépôt, la page ou les journaux. Sans elle, il n'y a pas de fil. Qui sort du registre n'y apparaît plus.
 
-En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`). Pour voir le site avec du monde dedans, `node tools/visitors.ts 12 http://localhost:5173` fait venir douze visiteurs fictifs, et Ctrl+C les fait partir. Le script refuse tout serveur qui n'est pas sur cet ordinateur.
+## Les visites, les avis et le livre d'or
+
+Ils ont leur propre fichier SQLite, que le registre n'ouvre jamais, et inversement. Rien n'y relie une visite à une réponse du registre.
+
+**Les visites.** Chaque page visible dit toutes les 20 secondes où elle est et jusqu'où est allé son visiteur, avec un numéro tiré au hasard à son ouverture, qui reste en mémoire. Le fichier n'en garde que des totaux par page et par heure. Un visiteur n'est reconnu d'une visite à l'autre que s'il l'a accepté : son navigateur garde alors un numéro tiré au hasard, et le fichier l'empreinte de ce numéro, un nom d'étoile et ses passages. Jamais d'adresse, de navigateur, de taille d'écran, de pays ni de site d'origine. Les passages s'effacent après 90 jours, le numéro 13 mois après la dernière visite, tout de suite pour qui change d'avis ou sort du registre. `FOLLOWING`, dans `src/shared/consent.ts`, choisit entre demander d'abord et suivre sauf refus.
+
+**Les avis.** Une note, un « j'aime », un commentaire, une réponse par navigateur et par expérience, modifiable et retirable grâce à un reçu. Seul l'auteur les lit.
+
+**Le livre d'or** (`/livre-d-or/`). Il ne se montre pas d'emblée. Rien n'y paraît avant d'avoir été lu. Les adresses y sont refusées, et rien ne relie un message à une visite. Qui a écrit peut reprendre ses mots depuis le livre.
+
+**La régie** (`/regie/`) montre tout cela à l'auteur, en direct. Elle n'existe que si `LABS_PANEL` contient l'empreinte d'une phrase secrète, faite par `node --no-warnings tools/hash_passphrase.ts`. La phrase n'est écrite nulle part. Changer la clé ou redémarrer le serveur ferme toutes les sessions.
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/shared/consent.ts` | Ce qui est demandé, et combien de temps c'est gardé |
+| `src/shared/follow.ts` | Dire où est la page, `reach("étape")`, accepter ou refuser |
+| `src/shared/stages.ts` | Les étapes de chaque expérience, et le moment de demander un avis |
+| `src/shared/privacy.ts`, `refusal.ts` | La question posée une fois, la note des notices, ce qui suit un non |
+| `src/shared/opinion.ts` | Le tiroir où l'on range son avis |
+| `server/archive.ts` | Le fichier et ses versions |
+| `server/visits.ts`, `writings.ts`, `reports.ts` | Les passages et leur oubli, ce qui est écrit, ce que lit la régie |
+| `server/desk.ts`, `panel.ts` | Les requêtes des visiteurs, celles de l'auteur |
+
+Pour voir tout cela plein de monde, sur cet ordinateur seulement :
+
+```sh
+node --no-warnings tools/crowd.ts history 45   # 45 jours inventés, serveur arrêté
+LABS_PANEL="$(node --no-warnings tools/hash_passphrase.ts)" npm run dev
+node --no-warnings tools/crowd.ts live 40 5173  # 40 promeneurs, dans un autre terminal
+```
+
+En développement, `npm run dev` sert aussi le registre et les visites, avec leurs propres fichiers (`data/development.sqlite` et `data/development-visits.sqlite`). Pour voir le site avec du monde dedans, `node tools/visitors.ts 12 http://localhost:5173` fait venir douze visiteurs fictifs, et Ctrl+C les fait partir. Le script refuse tout serveur qui n'est pas sur cet ordinateur.
 
 En production, il faut Node 22.18 ou plus récent (ou `server/Dockerfile`) et une règle nginx, à placer dans le `server` du site :
 
 ```nginx
-location ~ ^/api/(census|presence|road|moment)$ {
+location ~ ^/api/(census|presence|road|moment|visit|opinion|guestbook|admin/[a-z]+)$ {
     access_log off;  # le registre promet de ne garder aucune adresse
     proxy_pass http://127.0.0.1:4242;
     proxy_set_header X-Real-IP $remote_addr;
@@ -49,7 +80,7 @@ location ~ ^/api/(census|presence|road|moment)$ {
 }
 ```
 
-Variables : `PORT` (4242), `HOST` (127.0.0.1), `LABS_CENSUS` (chemin du fichier SQLite, à sauvegarder), `LABS_FEED` (adresse du webhook Discord, facultative et secrète). Avec Docker, ne publier le port que sur `127.0.0.1`.
+Variables : `PORT` (4242), `HOST` (127.0.0.1), `LABS_CENSUS` (chemin du fichier du registre, à sauvegarder), `LABS_VISITS` (chemin du fichier des visites, des avis et du livre d'or, à sauvegarder aussi ; par défaut `visits.sqlite` à côté du registre), `LABS_PANEL` (la clé de la régie, facultative et secrète), `LABS_FEED` (adresse du webhook Discord, facultative et secrète). Avec Docker, ne publier le port que sur `127.0.0.1`.
 
 Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question", valeur)` dans l'expérience, une phrase dans `PHRASES`. Ne jamais changer l'ordre ou les limites des colonnes d'une question déjà en ligne : créer une nouvelle question.
 
@@ -57,11 +88,13 @@ Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question"
 
 1. Créer `experiences/<nom>.html` et `src/experiences/<nom>/main.ts` (Vite trouve la page tout seul).
 2. Appeler `mountChrome({ slug, title, notice })` pour la barre, la notice, le son et la langue.
-3. Ajouter son nom à la fin de `PLACES` (`src/shared/census.ts`), l'entrée dans `EXPERIENCES` et son tiroir dans `DRAWERS` (`src/hub/catalog.ts`).
-
-4. Partage : `offerShare(bouton, …)` avec la phrase, les chiffres et la scène à peindre, puis une entrée dans `SCENES` de `tools/draw_previews.mjs` pour l'aperçu des liens. Sans cette image, le build s'arrête.
+3. Ajouter ses étapes dans `STAGES` et `RIPE` (`src/shared/stages.ts`), et un `reach("étape")` à chacune : la régie sait alors jusqu'où vont les visiteurs, et l'avis est proposé au bon moment.
+4. Ajouter son nom à la fin de `PLACES` (`src/shared/census.ts`), l'entrée dans `EXPERIENCES` et son tiroir dans `DRAWERS` (`src/hub/catalog.ts`). Tout tiroir a aussi sa ligne dans `src/keeper/notes.ts`, un test le rappelle.
+5. Partage : `offerShare(bouton, …)` avec la phrase, les chiffres et la scène à peindre, puis une entrée dans `SCENES` de `tools/draw_previews.mjs` pour l'aperçu des liens. Sans cette image, le build s'arrête.
 
 Les textes français et anglais s'écrivent côte à côte : `t("français", "english")` dans le code, `data-en="…"` dans le HTML (balises `<title>` et `<meta>` comprises).
+
+**Les textes scellés** : quelques phrases de `src/keeper/` ne se lisent pas dans le code, pour ne rien gâcher à qui le parcourt. `tools/seal.ts` ferme un texte avec sa clé et donne la ligne à mettre dans `sealed.ts`. Un nouveau texte ne s'écrit pas en clair dans le dépôt.
 
 ## Les essais
 
@@ -170,3 +203,20 @@ Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les ga
 python3 tools/align_lexique.py Lexique383.tsv > aligned.txt
 node tools/find_exceptions.ts aligned.txt
 ```
+
+## Non : une expérience sur le consentement
+
+La page n'a pas de tiroir. Tout se trouve dans `src/experiences/non/` :
+
+| Fichier | Rôle |
+| --- | --- |
+| `choice.ts` | La réponse du visiteur à la vraie question du site : la lire, la garder |
+| `permits.ts` | Ce que le visiteur permet (lumière, couleur, son, mouvement, proximité, « vous »), et qu'il peut reprendre à tout moment |
+| `compass.ts` | Où mènent les réponses, sans rien qui dépende de la page |
+| `words.ts` | Toutes les phrases, avec leur version pour qui ne veut pas être appelé « vous » |
+| `room.ts`, `hall.ts`, `hill.ts` | Les trois lieux, dessinés à l'encre pulvérisée par `ink.ts` |
+| `cat/` | Le chat : `anatomy.ts` et `rig.ts` pour le corps et la marche, `coat.ts` pour le poil, `mind.ts` pour ce qu'il décide |
+
+La page ne demande jamais une permission du navigateur, et ce qu'on y répond pour jouer n'est gardé nulle part, sauf le réglage du son, commun à tout le site. Une phrase qui dit « vous » doit avoir sa version sans (`apart`) : les tests le vérifient.
+
+Caractère : [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (The Anybody Project Authors, [SIL OFL 1.1](https://openfontlicense.org)), servi depuis le site.

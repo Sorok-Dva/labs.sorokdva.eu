@@ -1,5 +1,6 @@
 import { createServer } from "node:http"
 import { createCensusApi } from "./api.ts"
+import { openDesk, visitsFileFor } from "./desk.ts"
 import { Feed } from "./feed.ts"
 import { Presence } from "./presence.ts"
 import { RoadStore } from "./road.ts"
@@ -14,9 +15,13 @@ const road = new RoadStore(file)
 const channel = process.env.LABS_FEED
 const feed = channel ? new Feed(channel) : null
 const answer = createCensusApi(store, new Presence(), road, feed)
+// Without the key of the author, the panel does not exist.
+const desk = openDesk({ file: visitsFileFor(file), key: process.env.LABS_PANEL })
 
 const server = createServer((request, response) => {
-  answer(request, response)
+  desk
+    .answer(request, response)
+    .then((isHandled) => isHandled || answer(request, response))
     .then((isHandled) => {
       if (!isHandled) response.writeHead(404).end()
     })
@@ -35,6 +40,7 @@ server.listen(port, host, () => {
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     server.close(() => {
+      desk.close()
       road.close()
       store.close()
       process.exit(0)

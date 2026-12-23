@@ -21,6 +21,7 @@ const SCENES = {
       localStorage.setItem("labs:census", JSON.stringify({ isOff: true, answers: { "extinct-species": 2, "fish-convinced": 6, stillness: 1, "eye-error": 6, "fractal-petals": 1, "silent-letters": 5 }, counted: {}, tickets: {} }))
     },
   },
+  "livre-d-or": { path: "/livre-d-or/", play: (page) => page.waitForFunction(() => typeof drawPreview === "function") },
   microcosm: { path: "/experiences/microcosm", play: (page) => page.evaluate(() => lab.run(90)) },
   // Nothing to play: the school as visitors find it, with the only fish that listens in the middle.
   "drone-swarm": { path: "/experiences/drone-swarm", play: () => wait(400) },
@@ -132,6 +133,19 @@ const SCENES = {
       await page.waitForFunction(() => lab.phase === "ready")
       await page.evaluate(() => lab.autopilot(14, 45, 0.9))
       await wait(3200)
+    },
+  },
+  non: {
+    path: "/experiences/non",
+    async play(page) {
+      await page.waitForFunction(() => window.lab?.room)
+      // The room with everything allowed, before anybody has asked for anything.
+      await page.evaluate(() => {
+        for (const permit of ["light", "colour", "movement", "closeness"]) lab.show.permits.set(permit, true)
+        // Everything to the right: the left is for the words.
+        lab.room.camera.setViewOffset(1200, 630, -430, 0, 1200, 630)
+      })
+      await wait(5000)
     },
   },
 }

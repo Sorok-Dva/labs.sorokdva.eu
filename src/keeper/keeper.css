@@ -1,0 +1,404 @@
+/* The second half of the hunt. Loaded with it. */
+.keeper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+}
+
+.belonging-note canvas {
+  width: 11.9rem;
+  height: 17.25rem;
+}
+
+.marks-note {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.marks {
+  list-style: none;
+  margin: 1.25rem 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.marks li {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+.marks canvas {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.marks a {
+  display: block;
+  font-weight: 600;
+  color: var(--starlight);
+}
+
+.marks span {
+  font-size: 0.95rem;
+  color: var(--dust);
+}
+
+.marks .page {
+  color: var(--sun);
+  font-style: italic;
+}
+
+/* What was picked up, under the list of the front page. */
+.keeper-rack {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  pointer-events: auto;
+}
+
+/* On a phone, it stays close to the drawers. */
+@media (max-width: 60rem) {
+  .keeper-rack {
+    order: -1;
+    margin: -0.75rem 0 0.75rem -0.6rem;
+  }
+
+  /* What is said grows over the furniture, not over what has just been touched. */
+  .hub:has(.keeper-rack:not([hidden])):not(:has(.board.is-flat)) .caption {
+    top: calc(62svh - 0.35rem);
+    transform: translate(-50%, -100%);
+  }
+}
+
+.keeper-slot {
+  width: 3.6rem;
+  height: 3.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+}
+
+.keeper-slot:hover {
+  background: color-mix(in oklab, var(--sun), transparent 90%);
+}
+
+.keeper-slot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Two plates of glass */
+.plate-note {
+  width: min(32rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0.75rem 1.5rem 1.5rem;
+  overflow: auto;
+}
+
+.plate-note canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 28.75rem;
+  margin: 0 auto;
+  touch-action: none;
+}
+
+.plate-note canvas[tabindex] {
+  cursor: grab;
+}
+
+.plate-note canvas[tabindex]:active {
+  cursor: grabbing;
+}
+
+.shard-note .plate-number {
+  margin: -0.6rem 0 0.75rem;
+  font: 400 1rem var(--mono);
+  color: var(--starlight);
+}
+
+.shard-note.plate-note p[role="status"] {
+  margin: 0.4rem 0 1.1rem;
+}
+
+.plate-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.plate-form label {
+  display: grid;
+  gap: 0.35rem;
+  text-align: left;
+  font-size: 0.88rem;
+  color: var(--dust);
+}
+
+.plate-form input {
+  width: 12.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--starlight), transparent 55%);
+  border-radius: 0.5rem;
+  background: var(--abyss);
+  font: 400 1rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--starlight);
+}
+
+/* The furniture turns round: everything else leaves. */
+.hub-bar,
+.hub-links,
+.hub .crowd {
+  transition: opacity 0.7s;
+}
+
+.is-finale {
+  overflow: hidden;
+}
+
+.is-finale .hub-bar,
+.is-finale .hub-main,
+.is-finale .crowd,
+.is-finale .caption,
+.is-finale .board,
+.is-finale .visit-question {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.7s, visibility 0s 0.7s;
+}
+
+.is-finale.is-back .hub-bar,
+.is-finale.is-back .hub-main,
+.is-finale.is-back .crowd {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.4s;
+}
+
+.is-finale .scene {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.keeper-page {
+  position: fixed;
+  z-index: 6;
+  left: clamp(1.25rem, 5vw, 4.5rem);
+  top: 50%;
+  width: min(25.5rem, 34vw);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.75rem 1.9rem 1.9rem;
+  transform: translateY(-50%);
+  border: 1px solid #6b4a20;
+  border-radius: 1rem;
+  background: rgb(4 6 13 / 0.86);
+  outline: none;
+  transition: opacity 0.6s;
+}
+
+.keeper-page.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.keeper-page blockquote {
+  margin: 0 0 1.4rem;
+  display: grid;
+  gap: 0.85rem;
+  font: italic 400 1.14rem / 1.5 var(--body);
+  color: var(--sun);
+}
+
+.keeper-page blockquote p,
+.keeper-page .keeper-actions {
+  animation: written 1.5s both;
+}
+
+.keeper-page blockquote p:nth-child(2) {
+  animation-delay: 1.2s;
+}
+
+.keeper-page blockquote p:nth-child(3) {
+  animation-delay: 3s;
+}
+
+.keeper-page blockquote p:nth-child(4) {
+  animation-delay: 4.8s;
+}
+
+.keeper-page blockquote ~ .keeper-actions {
+  animation-delay: 6s;
+}
+
+.keeper-page h2 {
+  margin-bottom: 1.2rem;
+  font-size: 1.9rem;
+}
+
+.keeper-page .keeper-actions {
+  justify-content: flex-start;
+}
+
+.keeper-page .text-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+@keyframes written {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+
+.keeper-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  background: var(--space);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.keeper-veil.is-drawn {
+  opacity: 1;
+}
+
+/* A hand is enough to turn the small one: the page must not move instead. */
+.scene.is-holding {
+  cursor: grabbing !important;
+}
+
+.small-controls:focus-within,
+.board.is-flat + .small-controls {
+  position: fixed;
+  z-index: 4;
+  right: clamp(1.25rem, 5vw, 4.5rem);
+  bottom: 9.5rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border-radius: 1.5rem;
+  background: var(--space);
+}
+
+.small-controls input {
+  width: 14rem;
+  accent-color: var(--sun);
+}
+
+.outside-note {
+  width: min(34rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+}
+
+.outside-note canvas {
+  display: block;
+  width: 13rem;
+  height: auto;
+  margin: 0 auto 1.25rem;
+  border: 0.5rem solid #4a3018;
+  border-bottom-width: 0.75rem;
+}
+
+.outside-note h2 {
+  margin-bottom: 1rem;
+}
+
+.outside-note blockquote p {
+  margin: 0 0 0.7rem;
+  font-size: inherit;
+  color: inherit;
+}
+
+@media (max-width: 60rem) {
+  .keeper-page {
+    left: 0.75rem;
+    right: 0.75rem;
+    top: auto;
+    bottom: 0.75rem;
+    width: auto;
+    max-height: 48dvh;
+    padding: 1.1rem 1.25rem 1.25rem;
+    transform: none;
+  }
+
+  .keeper-page blockquote {
+    margin-bottom: 1rem;
+    gap: 0.6rem;
+    font-size: 1.02rem;
+    line-height: 1.42;
+  }
+
+  .small-controls:focus-within,
+  .board.is-flat + .small-controls {
+    left: 0.75rem;
+    right: 0.75rem;
+    top: calc(62svh - 7.5rem);
+    bottom: auto;
+  }
+
+  .small-controls input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .board.is-flat + .small-controls {
+    position: static;
+    margin: 0.5rem 0.75rem 0;
+  }
+}
+
+/* From close up, the furniture would be under the list. */
+@media (min-width: 60.01rem) {
+  .hub::before {
+    content: "";
+    position: fixed;
+    inset: 0 50% 0 0;
+    z-index: 1;
+    background: linear-gradient(90deg, var(--space) 78%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s;
+  }
+
+  .hub.is-close::before {
+    opacity: 0.94;
+  }
+}
+
+@media (max-width: 60rem) {
+  /* The furniture has left its place above the list. */
+  .is-finale .hub-main {
+    margin-top: 62svh;
+  }
+}

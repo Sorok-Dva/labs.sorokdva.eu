@@ -2,6 +2,7 @@ import type { QuestionId } from "./census.ts"
 import { record } from "./community.ts"
 import { LIGHTS } from "./gathering.ts"
 import { t } from "./i18n.ts"
+import { keeper } from "./keeper.ts"
 import { TAU } from "./math.ts"
 import { playTone } from "./sound.ts"
 
@@ -123,6 +124,7 @@ export const trail = {
   reset(): void {
     Object.assign(state, { found: [], traits: {}, ...EMPTY })
     save()
+    keeper.forget()
     try {
       localStorage.removeItem(LIGHT_KEY)
     } catch {

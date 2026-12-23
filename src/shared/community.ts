@@ -160,9 +160,17 @@ export function isCounted(): boolean {
   return !readLedger().isOff
 }
 
+const countedListeners = new Set<(isIn: boolean) => void>()
+
+/** Called when the visitor leaves the register or comes back, for everything else that has to follow. */
+export function onCountedChange(listener: (isIn: boolean) => void): void {
+  countedListeners.add(listener)
+}
+
 /** Leaving the census also takes back everything that was counted. */
 export function setCounted(value: boolean): Promise<void> {
   writeLedger({ ...readLedger(), isOff: !value })
+  for (const listener of countedListeners) listener(value)
   return flush()
 }
 

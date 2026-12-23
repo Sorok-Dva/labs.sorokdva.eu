@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
@@ -100,6 +101,7 @@ function convince(): void {
   if (index < 0) return
   school.loyalty[index] = Loyalty.Visitor
   convinced = school.countLoyal(Loyalty.Visitor)
+  if (convinced > 1) reach("first-fish")
   ripples.push({ x: school.x[index], y: school.y[index], age: 0, color: "255,201,120" })
   playTone({ frequency: 330 * 2 ** ((convinced % 12) / 12), duration: 0.35, gain: 0.08, type: "triangle" })
   if (phase === "alone") enter("convincing")
@@ -159,6 +161,7 @@ function direct(dt: number): void {
     steadyTime = following > 0.75 ? steadyTime + dt : 0
     if (steadyTime > 0.6) {
       enter("tipped")
+      reach("tipped")
       recordTrait("fishConvinced", convinced, "lowest")
       const share = formatNumber((convinced / school.count) * 100, 1)
       narrator.interrupt(t(`Tout le banc vient de basculer. ${convinced} poissons ont suffi, soit ${share} %.`, `The whole school just turned. ${convinced} fish were enough: ${share}%.`), 6)
@@ -178,12 +181,14 @@ function direct(dt: number): void {
     ring.share = lerp(ring.share, clamp(school.shareWithin(ring, RING_RADIUS) / 0.55, 0, 1), damping(4, dt))
     if (ring.share > 0.97) {
       ringsPassed++
+      reach("first-ring")
       ripples.push({ x: ring.x, y: ring.y, age: 0, color: "243,241,233" })
       playTone({ frequency: 392 * 1.25 ** ringsPassed, duration: 1.2, gain: 0.1, type: "triangle" })
       if (ringsPassed < 3) placeRing()
       else {
         ring = null
         enter("rival")
+        reach("rival")
         summonRival()
         narrator.interrupt(t("Quelqu’un d’autre leur parle, et la moitié l’écoute. Reprenez-les.", "Someone else is talking to them, and half are listening. Win them back."), 6)
       }
@@ -204,6 +209,7 @@ function direct(dt: number): void {
 
 function finish(): void {
   enter("free")
+  reach("won")
   for (let i = 0; i < school.count; i++) if (school.loyalty[i] === Loyalty.Rival) school.loyalty[i] = Loyalty.None
   narrator.silence()
   const share = formatNumber((convinced / school.count) * 100, 1)

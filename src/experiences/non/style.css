@@ -1,0 +1,1010 @@
+@font-face {
+  font-family: "Anybody";
+  src: url("./anybody.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+}
+
+/* Grey as far from black as from white: before anything was allowed, nothing is chosen. */
+:root {
+  --ground: #757575;
+  --ink: #ffffff;
+  --ink-soft: #ffffff;
+  --accent: #ffffff;
+  --accent-ink: #1d1d1d;
+  --display: "Anybody", system-ui, sans-serif;
+  --body: "Anybody", system-ui, sans-serif;
+  --mono: "Anybody", system-ui, sans-serif;
+  --voice-weight: 480;
+  --voice-stretch: 100%;
+  --voice-size: clamp(1.9rem, 4.6vw, 4.1rem);
+}
+
+body {
+  overflow: hidden;
+  color: var(--ink);
+  overscroll-behavior: none;
+  font-weight: 450;
+}
+
+main {
+  position: fixed;
+  inset: 0;
+}
+
+/* The bar never hides what is behind it: leaving is always in sight. */
+.bar {
+  background: none;
+  z-index: 12;
+}
+
+.bar-back b {
+  font-weight: 800;
+}
+
+#album,
+#front {
+  pointer-events: none;
+}
+
+#front {
+  z-index: 6;
+}
+
+.field {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The hand itself shows where the keyboard is. */
+.field:focus-visible {
+  outline: none;
+}
+
+body.is-handling .field {
+  cursor: none;
+}
+
+/* Voices */
+.voice {
+  position: fixed;
+  z-index: 7;
+  inset: calc(var(--bar-height) + 5vh) var(--gutter) auto;
+  max-width: 21em;
+  margin-inline: auto;
+  text-align: center;
+  font-size: var(--voice-size);
+  font-weight: var(--voice-weight);
+  font-stretch: var(--voice-stretch);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s;
+}
+
+.voice:focus {
+  outline: none;
+}
+
+.voice.is-visible {
+  opacity: 1;
+}
+
+.aside {
+  position: fixed;
+  z-index: 7;
+  inset: auto var(--gutter) calc(3.6rem + env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 1.05rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.aside.is-visible {
+  opacity: 1;
+}
+
+/* Two halves of the page */
+.halves {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.half {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 0 2vh;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: clamp(2.1rem, 6.4vw, 5.6rem);
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  touch-action: manipulation;
+}
+
+/* Both words on the same plain ground, on either side of whoever sits there. */
+.is-low .half {
+  place-items: end center;
+  padding-bottom: max(14.5vh, 7.4rem);
+}
+
+/* A little mist on the ground: whatever lies there, neither word stands on anything. */
+.halves.is-low::before {
+  content: "";
+  position: absolute;
+  inset: 58% 0 0;
+  background: linear-gradient(transparent, var(--bare, transparent) 46%);
+  pointer-events: none;
+}
+
+.half span {
+  position: relative;
+  display: block;
+  white-space: nowrap;
+  /* Both words are measured to be made equal: a width on its way to another one would be a wrong measure. */
+  transition: none !important;
+}
+
+/* Same answer from the page to both: a line that comes under the word. */
+.half span::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -0.24em;
+  height: 0.075em;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.halves:not(.is-fresh) .half:hover span::after,
+.half:focus-visible span::after {
+  transform: scaleX(1);
+}
+
+.half:active span {
+  translate: 0 0.04em;
+}
+
+.half:focus-visible {
+  outline: none;
+}
+
+.half:focus-visible span {
+  outline: 2px solid currentColor;
+  outline-offset: 0.36em;
+}
+
+/* What is allowed */
+.ledger {
+  position: fixed;
+  z-index: 11;
+  inset: auto var(--gutter) max(0.35rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: clamp(0.8rem, 2.4vw, 1.9rem);
+  pointer-events: none;
+}
+
+.ledger button {
+  min-height: 2.75rem;
+  padding: 0 0.1rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 0.92rem;
+  pointer-events: auto;
+}
+
+.ledger button[aria-pressed="false"] {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.12em;
+}
+
+.ledger button:hover:not(:disabled) {
+  text-decoration-line: underline;
+  text-underline-offset: 0.3em;
+}
+
+.ledger button[aria-pressed="false"]:hover:not(:disabled) {
+  text-decoration-line: line-through underline;
+}
+
+@media (max-width: 40rem) {
+  .half {
+    font-size: clamp(1.7rem, 9.4vw, 2.9rem);
+  }
+
+  /* Everything that is allowed holds in one line. */
+  .ledger {
+    column-gap: 0.62rem;
+    margin-inline: calc(var(--gutter) * -0.5);
+  }
+
+  .ledger button {
+    font-size: 0.82rem;
+    font-stretch: 76%;
+    letter-spacing: 0.01em;
+  }
+
+  .voice {
+    inset-block-start: calc(var(--bar-height) + 3.4rem);
+  }
+}
+
+/* Each part of the visit has its voice: plain, then squeezed and loud, or wide and quiet. */
+[data-chapter="absurd"] {
+  --ground: #bfdce6;
+  --ink: #33237a;
+  --ink-soft: #33237a;
+  --accent: #33237a;
+  --accent-ink: #ffffff;
+  --voice-weight: 860;
+  --voice-stretch: 62%;
+  --voice-size: clamp(2.1rem, 4.6vw, 4.2rem);
+}
+
+[data-chapter="absurd"] .voice {
+  max-width: 31em;
+}
+
+/* In a crowded room, the way out still has to be found at a glance. */
+[data-chapter="absurd"] :is(.bar-back, .bar-tools) {
+  padding-inline: 0.8rem;
+  margin-inline: -0.8rem;
+  background: var(--ground);
+}
+
+.is-lightless .bar :is(.bar-back, .bar-tools) {
+  background: none;
+}
+
+[data-chapter="evening"] {
+  --bare: #f0cb92;
+  --ground: #f0b183;
+  --ink: #41235f;
+  --ink-soft: #41235f;
+  --accent: #41235f;
+  --accent-ink: #ffffff;
+  --voice-weight: 760;
+  --voice-stretch: 70%;
+  --voice-size: clamp(1.9rem, 4.4vw, 3.7rem);
+}
+
+[data-chapter="dark"] {
+  --ground: #0f1440;
+  --ink: #e3e8ff;
+  --ink-soft: #e3e8ff;
+  --accent: #e3e8ff;
+  --accent-ink: #141a3c;
+  --voice-weight: 310;
+  --voice-stretch: 126%;
+  --voice-size: clamp(1.35rem, 2.9vw, 2.5rem);
+}
+
+[data-chapter="dawn"] {
+  --bare: #e9dcec;
+  --ground: #f3b4a6;
+  --ink: #33235c;
+  --ink-soft: #33235c;
+  --accent: #33235c;
+  --accent-ink: #ffffff;
+  --voice-weight: 400;
+  --voice-stretch: 116%;
+  --voice-size: clamp(1.4rem, 3vw, 2.6rem);
+}
+
+/* Without the lamp or without colour, words follow like everything else. */
+.is-unlit[data-chapter="absurd"],
+.is-unlit[data-chapter="evening"],
+.is-unlit[data-chapter="dawn"],
+.is-shut,
+.is-lightless {
+  --bare: transparent;
+  --ink: #ffffff;
+  --ink-soft: #ffffff;
+  --accent: #ffffff;
+  --accent-ink: #2b2050;
+}
+
+.is-shut[data-chapter="absurd"],
+.is-unlit[data-chapter="absurd"] {
+  --ground: #4d4a8f;
+}
+
+.is-unlit[data-chapter="evening"] {
+  --ground: #6e4650;
+}
+
+.is-unlit[data-chapter="dawn"] {
+  --ground: #6d5a80;
+}
+
+/* Walking up the hill, the shadow of the slope comes up to the last words. */
+[data-chapter="dawn"]:has(.last.is-visible) :is(.crowd, #other, #again, .ledger button) {
+  background: var(--bare);
+  box-shadow: 0 0 0 0.15rem var(--bare);
+}
+
+[data-chapter="dawn"]:has(.last.is-visible) :is(#again, .ledger button) {
+  padding-inline: 0.5rem;
+}
+
+[data-chapter="dawn"]:has(.last.is-visible) .crowd:empty {
+  display: none;
+}
+
+[data-chapter="dawn"]:has(.last.is-visible) .ledger button {
+  min-height: 1.9rem;
+}
+
+/* No colour means nowhere, not even around the page. */
+.is-grey :is(main, .bar, dialog) {
+  filter: grayscale(1);
+}
+
+/* The counter */
+.desk {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.desk > * {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.is-handling .desk button {
+  cursor: none;
+}
+
+.shutter {
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 0 var(--gutter) 24vh;
+  background: repeating-linear-gradient(#6f5fc0 0 2.1rem, #5c4cae 2.1rem 2.5rem, #8475d2 2.5rem 2.7rem);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  translate: 0 -101%;
+  transition: translate 0.95s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+.shutter::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.5rem;
+  background: #3f2b86;
+}
+
+.shutter.is-here {
+  translate: 0 0;
+}
+
+.shutter-name {
+  padding: 0.28em 0.6em 0.34em;
+  background: #f6d96b;
+  color: #33237a;
+  font-size: clamp(2.2rem, 7vw, 6rem);
+  font-weight: 880;
+  font-stretch: 58%;
+  line-height: 0.95;
+  rotate: -1.4deg;
+}
+
+.shutter-hours {
+  padding: 0.3em 0.8em;
+  background: #33237a;
+  font-size: clamp(0.95rem, 1.7vw, 1.3rem);
+  font-weight: 560;
+}
+
+/* Paper */
+.form {
+  --paper: #f7b3c0;
+  z-index: 2;
+  left: 50%;
+  bottom: 12vh;
+  width: min(33rem, 90vw);
+  margin-left: calc(min(33rem, 90vw) / -2);
+  padding: 1.7rem 1.6rem 1.4rem;
+  display: grid;
+  gap: 1rem;
+  border: 0;
+  background: var(--paper);
+  color: #33237a;
+  text-align: left;
+  font-weight: 520;
+  /* Torn from a pad. */
+  mask: radial-gradient(circle at 50% 0, transparent 0.22rem, #000 0.25rem) 0 0 / 0.95rem 100% repeat-x;
+  translate: 0 130%;
+  rotate: 3deg;
+  transition: translate 0.42s cubic-bezier(0.2, 1.1, 0.35, 1), rotate 0.42s, scale 0.09s;
+}
+
+.form.is-yellow {
+  --paper: #f8df7d;
+}
+
+.form.is-blue {
+  --paper: #aad6f0;
+}
+
+.form.is-here {
+  translate: 0 0;
+  rotate: -1.6deg;
+}
+
+.form.is-yellow.is-here {
+  rotate: 1.2deg;
+}
+
+.form.is-hit {
+  scale: 0.975;
+}
+
+.form.is-gone {
+  translate: 90vw -70vh;
+  rotate: 46deg;
+  transition: translate 0.6s cubic-bezier(0.6, 0, 0.9, 0.6), rotate 0.6s;
+}
+
+.form-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 0.16rem solid;
+  font-size: clamp(1.35rem, 3.1vw, 1.95rem);
+  line-height: 1.02;
+}
+
+.form-head b {
+  font-weight: 860;
+  font-stretch: 66%;
+}
+
+.form-head i {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.form-body {
+  max-width: 27em;
+  font-size: 1.06rem;
+  line-height: 1.38;
+}
+
+.form-boxes {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+}
+
+.form-boxes i {
+  height: 1.7rem;
+  border: 0.09rem solid;
+  border-top: 0;
+  margin-left: -0.09rem;
+}
+
+.form.is-slip {
+  width: min(27rem, 84vw);
+  margin-left: calc(min(27rem, 84vw) / -2);
+  bottom: 9vh;
+}
+
+/* Next to whoever holds it out, and not over their face. */
+@media (min-width: 60rem) {
+  .form.is-slip {
+    left: 69%;
+    bottom: 17vh;
+  }
+}
+
+.form.is-slip .form-head {
+  border: 0;
+  padding: 0;
+}
+
+.form.is-slip .form-head b {
+  font-weight: 640;
+  font-stretch: 88%;
+  font-size: clamp(1.15rem, 2.5vw, 1.4rem);
+  line-height: 1.2;
+}
+
+.form.is-slip .form-body {
+  display: none;
+}
+
+.mark {
+  position: absolute;
+  width: 13.5rem;
+  translate: -50% -50%;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.is-question {
+  justify-items: center;
+  text-align: center;
+  gap: 1.4rem;
+  padding-block: 2rem 1.3rem;
+}
+
+.form-question {
+  font-size: clamp(1.7rem, 4.4vw, 2.7rem);
+  font-weight: 860;
+  font-stretch: 66%;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.form-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  width: 100%;
+}
+
+.form-answer {
+  min-height: 3.4rem;
+  border: 0.16rem solid;
+  background: none;
+  font-size: 1.5rem;
+  font-weight: 760;
+  transition: scale 1.6s cubic-bezier(0.3, 1.5, 0.5, 1), rotate 1.1s cubic-bezier(0.3, 2.2, 0.5, 1), translate 1.1s cubic-bezier(0.4, 1.4, 0.6, 1);
+}
+
+.form-answer:hover {
+  background: #33237a;
+  color: var(--paper);
+}
+
+/* The useful answer hangs by its last nail while the other one makes itself comfortable. */
+.is-swelling.is-here .form-answer[data-answer="no"] {
+  scale: 1.28;
+  transition-delay: 1s;
+  background: #33237a;
+  color: var(--paper);
+}
+
+.is-swelling.is-here .form-answer[data-answer="yes"] {
+  transform-origin: 6% 12%;
+  rotate: 21deg;
+  translate: -7% 26%;
+  scale: 0.8;
+  transition-delay: 1.3s;
+}
+
+.form-puzzled {
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+}
+
+/* The button that runs */
+.runaway {
+  z-index: 3;
+  inset: 0 auto auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #33237a;
+  font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+  font-weight: 800;
+  font-stretch: 76%;
+  touch-action: none;
+}
+
+.runaway span {
+  display: block;
+  padding: 0.62em 1.1em 0.7em;
+  background: #f0763c;
+  color: #2a1a5e;
+  white-space: nowrap;
+}
+
+.runaway .legs {
+  display: block;
+  width: 6.2rem;
+  margin: -0.1rem auto 0;
+  overflow: visible;
+}
+
+.runaway.is-caught {
+  scale: 0;
+  transition: scale 0.3s cubic-bezier(0.6, -0.6, 0.8, 0.5) 0.12s;
+}
+
+/* The banner: everything this page refuses to be */
+.banner:focus {
+  outline: none;
+}
+
+.banner {
+  --size: 1;
+  --float: 0;
+  z-index: 3;
+  left: 50%;
+  bottom: 9vh;
+  width: min(36rem, 92vw);
+  color: #1c1f3a;
+  perspective: 90rem;
+  transform: translate(-50%, 140%) scale(var(--size));
+  transform-origin: 50% 100%;
+  transition: transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1), width 0.7s cubic-bezier(0.2, 1.3, 0.4, 1), bottom 0.4s;
+}
+
+.banner.is-here {
+  transform: translate(-50%, calc(var(--float) * -34vh)) scale(var(--size));
+}
+
+.banner[data-mood="crying"].is-here {
+  transform: translate(-50%, calc(var(--float) * -80vh)) scale(var(--size));
+  transition: none;
+}
+
+.banner-front {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem 1.6rem 1.7rem;
+  border-radius: 1.7rem;
+  background: #fbfbff;
+  text-align: center;
+  transition: rotate 0.7s cubic-bezier(0.4, 0, 0.2, 1), scale 1.4s cubic-bezier(0.4, 0, 0.5, 1), border-radius 1.4s;
+  rotate: y 0deg;
+  backface-visibility: hidden;
+}
+
+.banner.is-huge {
+  width: 94vw;
+  bottom: 5rem;
+}
+
+.banner.is-huge .banner-front {
+  min-height: calc(100dvh - var(--bar-height) - 6.4rem);
+  align-content: center;
+}
+
+.banner-face {
+  display: grid;
+  grid-template-columns: 3.4rem 3.4rem;
+  gap: 0.2rem 1.6rem;
+  justify-items: center;
+}
+
+.banner-face .eye {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 0.24rem solid;
+  border-radius: 50%;
+  background: #fff;
+  transition: height 0.3s;
+}
+
+.banner-face .eye b {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.banner-face svg {
+  grid-column: 1 / -1;
+  width: 5rem;
+}
+
+.banner[data-mood="eager"] .eye {
+  height: 3.7rem;
+}
+
+.banner[data-mood="crying"] .eye {
+  height: 2.1rem;
+}
+
+.banner[data-mood="flat"] .eye {
+  height: 0.6rem;
+  overflow: hidden;
+}
+
+.banner-title {
+  font-size: clamp(1.5rem, 3.6vw, 2.3rem);
+  font-weight: 760;
+  font-stretch: 84%;
+}
+
+.banner-title:empty {
+  display: none;
+}
+
+.banner-body {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+}
+
+.banner-accept {
+  padding: 0.5em 0.8em 0.56em;
+  border: 0;
+  border-radius: 1.2rem;
+  background: #2f5bff;
+  color: #fff;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 880;
+  transition: font-size 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.is-huge .banner-accept {
+  font-size: clamp(2.1rem, 8.6vw, 8rem);
+}
+
+.banner-print {
+  max-width: 62em;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #5c5f78;
+}
+
+.banner-refuse {
+  padding: 0.5em 0;
+  margin: -0.5em 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
+
+.banner-refuse:hover,
+.banner-refuse:focus-visible {
+  color: #1c1f3a;
+  text-decoration: underline;
+}
+
+.banner-cookie {
+  --bake: #6d3d22;
+  color: #d99a55;
+}
+
+.banner-cookie svg {
+  width: 7rem;
+}
+
+.banner-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  width: min(20rem, 70vw);
+}
+
+.banner-small {
+  min-height: 3.2rem;
+  border: 0;
+  border-radius: 1rem;
+  background: #2f5bff;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.banner-back {
+  position: absolute;
+  inset: 0;
+  min-height: 11rem;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  border-radius: 1.7rem;
+  /* Cardboard, with a strip of tape. */
+  background: linear-gradient(90deg, transparent 44%, #e9cf9a 44% 56%, transparent 56%), repeating-linear-gradient(90deg, #c08f5c 0 0.5rem, #b98855 0.5rem 1rem);
+  color: #3a2413;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  font-weight: 700;
+  text-align: center;
+  rotate: y -180deg;
+  backface-visibility: hidden;
+  transition: rotate 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.is-turned .banner-front {
+  rotate: y 180deg;
+  min-height: 15rem;
+}
+
+.is-turned .banner-back {
+  rotate: y 0deg;
+}
+
+.banner.is-poked {
+  animation: shrug 0.35s;
+}
+
+@keyframes shrug {
+  30% {
+    translate: 1.1rem 0;
+  }
+  65% {
+    translate: -0.5rem 0;
+  }
+}
+
+.is-empty .banner-front {
+  scale: 1.12 0.34;
+  border-radius: 3rem;
+  transform-origin: 50% 100%;
+}
+
+.banner.is-folded {
+  scale: 0.14;
+  transition: scale 0.45s cubic-bezier(0.6, 0, 0.9, 0.5), transform 0.45s;
+}
+
+.cork {
+  z-index: 4;
+  inset: 0 auto auto 0;
+  padding: 0.5em 0.9em 0.6em;
+  border: 0;
+  background: #fbfbff;
+  color: #1c1f3a;
+  font-size: 1.5rem;
+  font-weight: 760;
+}
+
+.cork.is-caught {
+  scale: 0;
+  transition: scale 0.25s;
+}
+
+/* The real question: the reasons stay in sight while one chooses */
+.why {
+  position: fixed;
+  z-index: 4;
+  inset: calc(var(--bar-height) + 2.2vh) var(--gutter) auto;
+  display: grid;
+  gap: 0.55em;
+  max-width: 58rem;
+  margin-inline: auto;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(1.02rem, 1.6vw, 1.3rem);
+  font-weight: 480;
+  line-height: 1.36;
+  pointer-events: none;
+}
+
+.why:focus {
+  outline: none;
+}
+
+.why p {
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+
+.why p.is-visible {
+  opacity: 1;
+}
+
+.why .why-ask {
+  margin-top: 0.3em;
+  font-size: 1.5em;
+  font-weight: 620;
+  line-height: 1.15;
+}
+
+/* A low screen: longer lines, so that the words end above whatever stands there. */
+@media (min-width: 60rem) and (max-height: 46rem) {
+  .why {
+    inset-block-start: calc(var(--bar-height) + 0.4rem);
+    gap: 0.35em;
+    max-width: 68rem;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+
+  .why .why-ask {
+    font-size: 1.4em;
+  }
+}
+
+.skip {
+  position: fixed;
+  z-index: 7;
+  inset: auto var(--gutter) calc(3.2rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 1.2rem;
+  pointer-events: none;
+}
+
+.skip button {
+  pointer-events: auto;
+  font-size: 1rem;
+}
+
+/* Afterwards */
+.last {
+  position: fixed;
+  z-index: 7;
+  inset: auto var(--gutter) calc(3.4rem + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+
+.last.is-visible {
+  opacity: 1;
+}
+
+.last .crowd {
+  text-align: center;
+}
+
+.last-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1.1rem;
+}
+
+.last .button {
+  border-radius: 0;
+}
+
+@media (max-width: 40rem) {
+  /* Two lines of its own, above what is allowed. */
+  .skip {
+    flex-direction: column;
+    bottom: calc(2.9rem + env(safe-area-inset-bottom));
+  }
+
+  .is-low .half {
+    padding-bottom: 10.4rem;
+  }
+
+  .why {
+    inset-block-start: calc(var(--bar-height) + 1.9rem);
+    font-size: 0.98rem;
+    line-height: 1.3;
+  }
+
+  .last-actions .button {
+    width: 100%;
+  }
+}

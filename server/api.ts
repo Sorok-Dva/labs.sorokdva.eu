@@ -103,7 +103,7 @@ export function networkOf(address: string): string {
 }
 
 /** Networks are only used here, in memory, and forgotten every minute. */
-class Throttle {
+export class Throttle {
   private readonly counts = new Map<string, number>()
   private windowStart = 0
   private readonly limit: number
@@ -127,14 +127,14 @@ class Throttle {
 }
 
 /** The proxy in front of the server is the only one allowed to say who is calling. */
-function addressOf(request: IncomingMessage): string {
+export function addressOf(request: IncomingMessage): string {
   const direct = request.socket.remoteAddress ?? ""
   const isProxy = /^(::1$|(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.))/.test(direct)
   const forwarded = request.headers["x-real-ip"]
   return isProxy && typeof forwarded === "string" ? forwarded : direct
 }
 
-async function readBody(request: IncomingMessage): Promise<string | null> {
+export async function readBody(request: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = []
   let length = 0
   for await (const chunk of request) {

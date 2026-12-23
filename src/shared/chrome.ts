@@ -3,9 +3,13 @@ import { addressIn } from "./address.ts"
 import { describeCompany } from "./attendance.ts"
 import type { Place } from "./census.ts"
 import { countVisitor } from "./community.ts"
+import { visit } from "./follow.ts"
 import { lang, localizeDocument, setLang, t } from "./i18n.ts"
+import { hasOpinion, mountOpinion, openOpinion } from "./opinion.ts"
 import { attend } from "./presence.ts"
+import { createPrivacyNote } from "./privacy.ts"
 import { isSoundOn, onSoundChange, setSound } from "./sound.ts"
+import { isExperience } from "./stages.ts"
 
 export interface ChromeOptions {
   /** Drawer to show open when the visitor goes back to the cabinet. */
@@ -52,6 +56,7 @@ export function createSoundToggle(): HTMLButtonElement {
 export function mountChrome(options: ChromeOptions): void {
   localizeDocument()
   countVisitor()
+  visit(options.slug)
 
   const bar = document.createElement("header")
   bar.className = "bar"
@@ -81,12 +86,29 @@ export function mountChrome(options: ChromeOptions): void {
     paragraph.textContent = text
     notice.append(paragraph)
   }
+  notice.append(createPrivacyNote())
   const close = document.createElement("button")
   close.type = "button"
   close.className = "button"
   close.textContent = t("Fermer la notice", "Close the notes")
   close.addEventListener("click", () => notice.close())
-  notice.append(close)
+  const actions = document.createElement("div")
+  actions.className = "notice-actions"
+  actions.append(close)
+  notice.append(actions)
+  let beforeNotice: () => unknown = () => {}
+  const { slug, title: label } = options
+  if (isExperience(slug)) {
+    const opinion = document.createElement("button")
+    opinion.type = "button"
+    opinion.className = "text-button"
+    opinion.addEventListener("click", () => {
+      notice.close()
+      openOpinion(slug, label)
+    })
+    actions.append(opinion)
+    beforeNotice = () => (opinion.textContent = hasOpinion(slug) ? t("Changer mon avis", "Change my opinion") : t("Donner mon avis", "Give my opinion"))
+  }
   notice.addEventListener("click", (event) => {
     if (event.target === notice) notice.close()
   })
@@ -95,7 +117,10 @@ export function mountChrome(options: ChromeOptions): void {
   openNotice.type = "button"
   openNotice.className = "bar-button"
   openNotice.textContent = t("Notice", "Notes")
-  openNotice.addEventListener("click", () => notice.showModal())
+  openNotice.addEventListener("click", () => {
+    beforeNotice()
+    notice.showModal()
+  })
 
   const tools = document.createElement("div")
   tools.className = "bar-tools"
@@ -105,6 +130,7 @@ export function mountChrome(options: ChromeOptions): void {
   bar.append(back, title, tools)
   document.body.prepend(bar)
   document.body.append(notice)
+  if (isExperience(options.slug)) mountOpinion(options.slug, options.title)
 }
 
 /** Shares through the system sheet when there is one, otherwise copies. Returns the feedback to show. */

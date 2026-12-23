@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp } from "../../shared/math.ts"
@@ -77,6 +78,7 @@ function answer(): void {
     slider.disabled = true
     const error = trials[index].error(value())
     answers.set(trials[index].id, error)
+    reach(`figure-${(index + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`)
     const answered = index
     void tell(`trial-${trials[index].id}` as QuestionId, Math.abs(error)).then((sentence) => {
       if (sentence && isRevealed && index === answered) crowd.textContent = sentence
@@ -95,6 +97,7 @@ function meanLengthError(): number {
 
 function showScores(): void {
   stage = "scores"
+  reach("scores")
   document.body.classList.add("is-final")
   byId("exam").hidden = true
   byId("exam").style.display = "none"
@@ -125,6 +128,7 @@ function showScores(): void {
 
 function showColour(): void {
   stage = "colour"
+  reach("colour")
   byId("scores").hidden = true
   byId("result-crowd").hidden = true
   byId("result-text").textContent = ""
@@ -141,6 +145,7 @@ function showColour(): void {
 
 function showNoise(): void {
   stage = "noise"
+  reach("picture")
   byId("result").hidden = true
   byId("before").classList.remove("is-shown")
   byId("exam").hidden = false

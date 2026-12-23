@@ -55,6 +55,7 @@ const PHRASES: Partial<Record<QuestionId, Phrase>> = {
   "ant-home": worse,
   "ant-overshoot": amountPhrase("below", "sont allés moins loin", "did not go as far"),
   "jam-slowest": amountPhrase("above", "ont moins ralenti", "slowed down less"),
+  "no-cat": samePhrase("ont eu la même réponse du chat", "got the same answer from the cat"),
 }
 
 export function describe(question: QuestionId, standing: Standing | null): string | null {
@@ -114,6 +115,7 @@ export const DRAWER_NAMES: Record<string, string> = {
 const OPTIONS: Partial<Record<QuestionId, Record<string, string>>> = {
   "first-drawer": DRAWER_NAMES,
   "fractal-shape": { line: t("Une ligne droite", "A straight line"), loop: t("Une boucle", "A loop"), curve: t("Une courbe", "A curve") },
+  "no-cat": { came: t("Il est venu", "It came"), declined: t("Il a dit non", "It said no"), apart: t("Il est resté plus loin", "It kept its distance") },
   "detour-most": {
     none: t("À rien du tout", "Nothing at all"),
     crate: t("À la caisse", "The crate"),

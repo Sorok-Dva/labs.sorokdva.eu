@@ -2,6 +2,7 @@ import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import { columnOf, type QuestionId } from "../../shared/census.ts"
 import { answerTo, readCensus, recordOnce, standing } from "../../shared/community.ts"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, lang, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp } from "../../shared/math.ts"
@@ -9,6 +10,7 @@ import { byId, setAwayTitle } from "../../shared/page.ts"
 import { BODY, type Box } from "../../shared/postcard.ts"
 import { offerShare } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
+import { LeftBehind } from "../../shared/stray.ts"
 import { describe } from "../../shared/standings.ts"
 import { type Captions, paintSky, paintVoyage, scaleFor, type View } from "./scene.ts"
 import type { Mark, Marks, Scene, World } from "./world/world.ts"
@@ -293,6 +295,7 @@ function introduce(): void {
 function answer(id: GuessId): void {
   guess = id
   recordOnce(QUESTION, id)
+  reach("guess")
   void readCensus()
   setOff()
 }
@@ -334,6 +337,7 @@ function halt(reached: Stop | Pause): void {
   engine.classList.remove("is-toasting")
   CHORDS[reached].forEach((frequency, i) => setTimeout(playTone, i * 130, { frequency, duration: 1.8, gain: 0.14 }))
   tellStop(reached)
+  reach(reached)
   arrange()
   autopilot.rest(readingTime(byId("milestone").textContent))
   if (reached === "beginning") mainButton()?.focus({ preventScroll: true })
@@ -536,6 +540,7 @@ function raiseCurtain(dt: number): void {
 function tellEnd(): void {
   if (!projector) return
   hasSeenItAll = true
+  reach("film")
   autopilot.isOn = isPaused = false
   headline.textContent = projector.LAST_WORDS.headline
   first.textContent = projector.LAST_WORDS.first
@@ -564,6 +569,8 @@ function arrange(): void {
   const isLast = stop === "beginning"
   engine.dataset.phase = phase
   engine.classList.toggle("is-watched", isWatching())
+  // Nothing asks for an opinion in the middle of the show.
+  document.body.classList.toggle("is-showing", isWatching())
   guesses.hidden = byId("offer").hidden = byId("device-line").hidden = phase !== "opening"
   byId("time").hidden = phase === "opening"
   byId("clock-line").hidden = phase === "film" || phase === "end"
@@ -1034,8 +1041,11 @@ if (import.meta.env.DEV) {
   Object.assign(window, { lab: { skipTo, jump, gaze, watch: showFilm, lieBack, togglePause, get film() { return film }, get isWatching() { return isWatching() }, get hasCinema() { return !!world?.hasCinema }, get isReady() { return !!world }, get isSettled() { return !!world?.isSettled(goal.id) }, answer, press, letGo, get voyage() { return voyage }, get stop() { return stop }, get goal() { return goal.id } } })
 }
 
+const left = new LeftBehind("ecran-moteur", 4)
+
 startLoop((dt, time) => {
   advance(dt)
   write(time)
   render(dt, time)
+  left.update(dt, isUnderway && !isOn)
 })

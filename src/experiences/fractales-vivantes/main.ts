@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
@@ -110,6 +111,7 @@ function reset(): void {
 function bloom(points: Point[], drawn?: { x: number; y: number; angle: number; reach: number }): void {
   normalized = points
   flower = createFlower(points)
+  reach("flower")
   descent = new Descent(flower)
   renderer.setFlower(flower)
   descent.spin = drawn?.angle ?? -TAU / 4
@@ -235,6 +237,7 @@ function arrive(isDeeper: boolean): void {
   if (floor > deepest) {
     deepest = floor
     recordTrait("fractalDepth", deepest, "highest")
+    for (const step of [1, 5, 10, 20, 42, 43] as const) if (floor === step) reach(`floor-${step}`)
     if (MILESTONES.includes(floor) && trail.traits.fractalDepth === floor) void tell("fractal-depth", floor).then((sentence) => sentence && narrator.say(sentence, 5))
   }
   if (floor === SHARD_FLOOR && !trail.found.includes("fractales-vivantes")) narrator.interrupt(t("Étage 42. Quelqu’un est déjà passé par ici.", "Floor 42. Someone has already been here."), 7)

@@ -17,7 +17,7 @@ const BODY = {
   width: GRID.columns * CELL.width + FRAME * 2,
   height: GRID.rows * CELL.height + FRAME * 2,
 }
-export const CABINET_SIZE = { width: BODY.width + 0.3, height: BODY.height + 0.95 }
+export const CABINET_SIZE = { width: BODY.width + 0.3, height: BODY.height + 0.95, top: BODY.height / 2 + 0.16 }
 
 /** Which drawer a mesh belongs to. Kept outside `userData`, which three.js serialises when cloning. */
 export const drawerOf = new WeakMap<THREE.Object3D, Drawer>()

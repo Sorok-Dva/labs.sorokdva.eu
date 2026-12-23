@@ -1,12 +1,14 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import { compare, record } from "../../shared/community.ts"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, TAU } from "../../shared/math.ts"
 import { byId, setAwayTitle } from "../../shared/page.ts"
 import { offerShare } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
+import { LeftBehind } from "../../shared/stray.ts"
 import { describe } from "../../shared/standings.ts"
 import { type Crossing, paintFan, TINTS } from "./fan.ts"
 import { measurePassage, type Point, straighten } from "./path.ts"
@@ -124,6 +126,8 @@ function finishCrossing(): void {
   const { start, finish } = ends()
   const half = Math.hypot(finish.x - start.x, finish.y - start.y) / 2
   crossings.push({ id: sequence[index], ...measurePassage(path, center, radius), laid: straighten([start, ...path, finish], start, finish), radius: radius / half })
+  const count = crossings.length
+  if (count >= 1 && count <= 5) reach(`crossing-${count as 1 | 2 | 3 | 4 | 5}`)
   playTone({ frequency: 520 + index * 40, duration: 0.25, gain: 0.12 })
   enter("arrived")
 }
@@ -185,6 +189,7 @@ function headline(spared: Crossing[], trampled: Crossing[]): string {
 
 function showVerdict(): void {
   enter("over")
+  reach("verdict")
   document.body.classList.add("is-over")
   order.hidden = true
   const { spared, trampled } = ranking()
@@ -382,7 +387,18 @@ fitCanvas(canvas, (next) => {
 begin()
 if (import.meta.env.DEV) Object.assign(window, { lab: { begin, layout, ends, moveTo, get phase() { return phase }, get thing() { return sequence[index] }, get crossings() { return crossings }, order: (ids: ThingId[]) => (sequence = ids) } })
 
+const left = new LeftBehind("le-detour", 0.7)
+function lookBehind(dt: number): void {
+  const { start, finish } = ends()
+  const { width, height } = size
+  const [ux, uy] = [Math.sign(finish.x - start.x), Math.sign(finish.y - start.y)]
+  const room = ux ? (ux > 0 ? start.x : width - start.x) : uy > 0 ? start.y : height - start.y
+  const back = (start.x - pointer.x) * ux + (start.y - pointer.y) * uy
+  left.update(dt, phase === "walking" && back > room * 0.55, start.x - ux * room * 0.6, start.y - uy * room * 0.6)
+}
+
 startLoop((dt) => {
   advance(dt)
   render()
+  lookBehind(dt)
 })

@@ -1,6 +1,7 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import * as THREE from "three"
+import { reach } from "../../shared/follow.ts"
 import { formatDuration, t } from "../../shared/i18n.ts"
 import { createInvitation } from "../../shared/invitation.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
@@ -156,6 +157,7 @@ function attend(now: number): void {
   const feast = occasionOn(new Date(now))
   if (reached === "hours" && feast !== null && feast !== "year-forty-two") return
   event = { id: reached, age: 0 }
+  reach(reached === "seconds" ? "still-42" : reached)
   if (reached !== "seconds") {
     state.calm = 1
     agitation = 0
@@ -404,6 +406,7 @@ startLoop((dt, time) => {
   attend(now)
   if (event) event.age += dt
   state.stillness = patience.waited(now)
+  if (state.stillness >= 10) reach("still-10")
   agitation *= 1 - damping(1.4, dt)
   state.wind *= 1 - damping(1.1, dt)
   state.push *= 1 - damping(1.8, dt)

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="The guestbook, Labs">Le livre d’or, Labs</title>
+    <meta name="description" content="Le livre d’or du cabinet : quelques mots laissés par ceux qui sont passés, et une page blanche pour vous." data-en="The guestbook of the cabinet: a few words left by those who came by, and a blank page for you." />
+    <meta property="og:title" content="Le livre d’or du cabinet" data-en="The guestbook of the cabinet" />
+    <meta property="og:description" content="Quelques mots laissés par ceux qui sont passés, et une page blanche pour vous." data-en="A few words left by those who came by, and a blank page for you." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/livre-d-or/main.ts"></script>
+  </head>
+  <body>
+    <main class="desk">
+      <div class="book" id="book">
+        <div class="slot is-left" id="left"></div>
+        <div class="slot is-right" id="right"></div>
+      </div>
+      <nav class="leafing" id="leafing">
+        <button type="button" class="text-button" id="earlier" data-en="Earlier pages">Pages d’avant</button>
+        <p id="where" role="status"></p>
+        <button type="button" class="text-button" id="later" data-en="Later pages">Pages d’après</button>
+      </nav>
+    </main>
+  </body>
+</html>

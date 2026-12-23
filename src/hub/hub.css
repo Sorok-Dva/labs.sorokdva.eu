@@ -285,6 +285,19 @@
   }
 }
 
+/* The question of the cabinet lies under the list, never on it. */
+@media (min-width: 60.01rem) and (max-height: 57rem) {
+  .has-question .hub-main {
+    padding-bottom: 9.5rem;
+  }
+}
+
+@media (max-width: 60rem) {
+  .has-question .crowd {
+    padding-bottom: 17rem;
+  }
+}
+
 /* Without enough height for every line of text, only the one of the open drawer is shown, under the list. */
 @media (min-width: 60.01rem) and (max-height: 61.99rem) {
   .index {
@@ -495,4 +508,86 @@
 
 .specimen-card .text-button {
   color: inherit;
+}
+
+/* Where the keyboard is, on the furniture. */
+.board-outline {
+  position: fixed;
+  z-index: 2;
+  border: 2px solid var(--sun);
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 2px var(--space);
+  pointer-events: none;
+}
+
+/* Without 3D, the furniture is drawn with its drawers only. */
+.board.is-flat {
+  position: fixed;
+  right: clamp(1.25rem, 5vw, 4.5rem);
+  top: 50%;
+  width: min(42vw, 72dvh, 38rem);
+  aspect-ratio: 1;
+  padding: 0.6rem;
+  display: grid;
+  grid-template: repeat(7, 1fr) / repeat(7, 1fr);
+  gap: 0.3rem;
+  transform: translateY(-50%);
+  border: 1px solid #4a3018;
+  border-radius: 0.4rem;
+  background: #1a0f08;
+}
+
+.board.is-flat button {
+  position: relative;
+  min-width: 0;
+  padding: 0.2rem;
+  border: 1px solid #6b4a20;
+  border-radius: 0.25rem;
+  background: #3a2415;
+  font: 500 clamp(0.6rem, 1.05vw, 0.85rem) / 1.15 var(--display);
+  overflow-wrap: anywhere;
+  color: var(--starlight);
+  transition: background-color 0.2s;
+}
+
+.board.is-flat button:hover,
+.board.is-flat button.is-open {
+  background: #6b4320;
+}
+
+.board.is-flat button.is-open {
+  box-shadow: inset 0 0 0 2px var(--sun);
+}
+
+.board.is-flat canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 7.5rem;
+  height: 7.5rem;
+  border-radius: 0.4rem;
+  background: rgb(4 6 13 / 0.88);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+@media (max-width: 60rem) {
+  .board.is-flat {
+    position: relative;
+    inset: auto;
+    width: min(100vw - 1.5rem, 30rem);
+    margin: calc(var(--bar-height) + 0.25rem) auto 0;
+    transform: none;
+  }
+
+  .board.is-flat button {
+    font-size: clamp(0.55rem, 2.6vw, 0.8rem);
+  }
+
+  .hub:has(.board.is-flat) .caption {
+    position: fixed;
+    top: auto;
+    bottom: 1rem;
+  }
 }

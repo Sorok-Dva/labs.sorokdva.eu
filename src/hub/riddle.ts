@@ -164,7 +164,7 @@ export function describeVisitor(traits: Readonly<Traits>): { text: string; quest
 }
 
 /** The label of the last specimen. */
-export function openCard(onFinished: () => void): void {
+export function openCard(onFinished: () => void, onFirstClose: () => void, furnish: (card: HTMLDialogElement) => void = () => {}): void {
   if (document.querySelector("dialog[open]")) return
   const isFirstTime = !trail.finished
   const today = new Intl.DateTimeFormat(t("fr-FR", "en-GB"), { dateStyle: "long" }).format(new Date())
@@ -192,7 +192,7 @@ export function openCard(onFinished: () => void): void {
       "p",
       "",
       isCounted()
-        ? t("Le registre a compté ces gestes, pas leur auteur. Le cabinet ne sait pas qui vous êtes, seulement comment vous touchez les choses.", "The register counted these gestures, not whoever made them. The cabinet does not know who you are, only how you touch things.")
+        ? t("Le registre a compté ces gestes, pas leur auteur. Le cabinet ne connaît pas votre nom, seulement votre façon de toucher les choses.", "The register counted these gestures, not whoever made them. The cabinet does not know your name, only how you touch things.")
         : t("Rien de tout cela n’a quitté votre navigateur. Le cabinet ne sait pas qui vous êtes, seulement comment vous touchez les choses.", "None of this has left your browser. The cabinet does not know who you are, only how you touch things."),
     ),
     element("blockquote", "", t("J’ai fini par comprendre à quoi servait ce tiroir. Je suis donc sorti par l’arrière. La place de gardien est libre.", "I finally understood what this drawer was for. So I left through the back. The keeper’s position is open.")),
@@ -208,9 +208,11 @@ export function openCard(onFinished: () => void): void {
     trail.reset()
     location.href = "/"
   })
+  furnish(dialog)
   if (answerTo("became-specimen") === undefined) record("became-specimen")
   if (isFirstTime) {
     trail.finish()
     onFinished()
+    dialog.addEventListener("close", onFirstClose, { once: true })
   }
 }

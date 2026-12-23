@@ -1,0 +1,1121 @@
+/* The room behind the furniture: raw wood, a few lights, and figures that keep still. */
+:root {
+  --raw: #17100a;
+  --raw-2: #20160d;
+  --seam: #3b2917;
+  --paper: #efe9da;
+}
+
+body {
+  font-size: 0.95rem;
+  font-variant-numeric: lining-nums;
+}
+
+.door {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: var(--gutter);
+}
+
+.door form {
+  display: grid;
+  gap: 0.7rem;
+  width: min(22rem, calc(100vw - 2 * var(--gutter)));
+}
+
+.door input {
+  height: 3rem;
+  padding: 0 0.9rem;
+  border: 1px solid #5a6480;
+  border-radius: 0.3rem;
+  background: var(--abyss);
+}
+
+.door .button {
+  justify-self: start;
+}
+
+.door-status {
+  min-height: 1.5rem;
+  color: var(--ember);
+}
+
+.room {
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: 0 var(--gutter) 5rem;
+}
+
+.room h2 {
+  font-size: 1.55rem;
+}
+
+.room section {
+  scroll-margin-top: 4.5rem;
+  min-width: 0;
+}
+
+.quiet {
+  color: var(--dust);
+}
+
+.room-bar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: 3.75rem;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+  background: linear-gradient(var(--space) 82%, transparent);
+}
+
+.room-bar .bar-tools {
+  margin-left: auto;
+}
+
+.pulse {
+  color: var(--dust);
+}
+
+.pulse::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: #7bd88f;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+.pulse.is-lost::before {
+  background: var(--ember);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse::before {
+    animation: none;
+  }
+}
+
+.inbox,
+.bar-back {
+  white-space: nowrap;
+}
+
+.inbox {
+  padding: 0.2rem 0.75rem;
+  border-radius: 0.2rem;
+  background: var(--paper);
+  color: #1b1408;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Now */
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 21.5rem);
+  gap: 2.5rem;
+  padding-top: 1rem;
+}
+
+.here {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+  margin-top: 1rem;
+}
+
+.plan {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.plan-cabinet {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  grid-auto-rows: minmax(3.4rem, auto);
+  gap: 2px;
+  padding: 0.55rem;
+  border-radius: 0.2rem;
+  background: var(--seam);
+}
+
+.plan-drawer,
+.plan-book,
+.plan-floor {
+  position: relative;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  background: var(--raw);
+  transition: background-color 0.5s;
+}
+
+.plan-drawer.is-mute {
+  background: var(--raw-2);
+}
+
+.plan .is-lit {
+  background: color-mix(in oklab, var(--tint), var(--raw) 80%);
+}
+
+.plan-book {
+  justify-self: start;
+  min-width: 7.5rem;
+  margin-left: 1.6rem;
+  border-radius: 0.15rem 0.3rem 0.3rem 0.15rem;
+  background: #0d3226;
+}
+
+.plan .plan-book.is-lit {
+  background: #14523d;
+}
+
+.plan-floor {
+  min-height: 3.2rem;
+  border-radius: 0.2rem;
+  background: var(--abyss);
+}
+
+.plan .plan-floor.is-lit {
+  background: var(--abyss-2);
+}
+
+.plan-label {
+  display: block;
+  font-size: 0.76rem;
+  line-height: 1.2;
+  color: #b9a88e;
+}
+
+.is-lit > .plan-label {
+  color: var(--starlight);
+}
+
+.lights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.32rem;
+}
+
+.more {
+  font-size: 0.78rem;
+}
+
+/* A full star has a name. A ring is somebody passing by. */
+.light {
+  flex: none;
+  display: inline-block;
+  width: 0.72rem;
+  height: 0.72rem;
+  border: 1.5px solid #8d97ad;
+  border-radius: 50%;
+}
+
+.light.is-known {
+  border: 0;
+  background: radial-gradient(circle, #fff 14%, var(--light) 46%);
+  box-shadow: 0 0 0.55rem var(--light);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  margin-bottom: 0.6rem;
+  color: var(--dust);
+}
+
+.summary strong {
+  font: 300 2.6rem/1 var(--body);
+  color: var(--starlight);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0.6rem;
+}
+
+/* Tables */
+.room table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.room thead th {
+  padding: 0 0.9rem 0.45rem 0;
+  text-align: left;
+  font-weight: 400;
+  font-size: 0.84rem;
+  color: var(--dust);
+}
+
+.people td,
+.people tbody th,
+.visitors td,
+.visitors tbody th,
+.experiences td,
+.experiences tbody th {
+  padding: 0.42rem 0.9rem 0.42rem 0;
+  border-top: 1px solid var(--hairline);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.people small,
+.visitors small,
+.experiences small {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--dust);
+}
+
+.people-scroll {
+  max-height: 34rem;
+  /* Room for the glow of the lights. */
+  margin-left: -0.6rem;
+  padding-left: 0.6rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+
+.people thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--space);
+}
+
+.who,
+.people td:nth-child(-n + 3) {
+  white-space: nowrap;
+}
+
+.people .favorite {
+  white-space: normal;
+}
+
+.who .total {
+  margin-left: 1.27rem;
+}
+
+.people .person {
+  min-height: 1.5rem;
+}
+
+.passer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.is-passing {
+  color: #b7bfd0;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 1.9rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.person:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.steps {
+  display: flex;
+  gap: 2px;
+  width: 6.5rem;
+}
+
+.steps i {
+  flex: 1;
+  height: 0.38rem;
+  background: #232c44;
+}
+
+.steps .is-done {
+  background: var(--sun);
+}
+
+.progress small {
+  margin-top: 0.15rem;
+}
+
+.favorites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+}
+
+.favorite {
+  white-space: nowrap;
+}
+
+.favorites .favorite small {
+  display: inline;
+  white-space: nowrap;
+  margin-left: 0.35rem;
+}
+
+/* Said by themselves, not guessed from the time they spent. */
+.favorite.is-said small {
+  color: var(--sun);
+}
+
+/* The thread */
+.thread-box {
+  margin-top: 1rem;
+}
+
+.thread {
+  list-style: none;
+  max-height: 37rem;
+  margin: 0.8rem 0 0;
+  padding: 0 0.6rem 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+
+.news {
+  display: grid;
+  grid-template-columns: 2.7rem 0.72rem 1fr;
+  gap: 0 0.65rem;
+  align-items: baseline;
+  padding: 0.24rem 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--dust);
+}
+
+.news time {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.news .light {
+  align-self: start;
+  margin-top: 0.28rem;
+}
+
+.news strong,
+.news b {
+  font-weight: 500;
+  color: var(--starlight);
+}
+
+.news small {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.news q {
+  display: block;
+  margin-top: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--paper);
+  color: #1b1408;
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  quotes: none;
+}
+
+.news.is-leave,
+.news.is-stage {
+  opacity: 0.72;
+}
+
+.news.is-new {
+  animation: arrive 1.6s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    background: rgb(255 201 120 / 0.22);
+  }
+}
+
+.room code,
+.visitor code {
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.2rem;
+  background: #2a2036;
+  color: #d9c2ff;
+  font: 400 0.8rem var(--mono);
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.6rem;
+  margin: 0.9rem 0 1rem;
+}
+
+.controls .text-button {
+  min-height: 2.2rem;
+  font-size: 0.9rem;
+  color: var(--dust);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+}
+
+.choice {
+  min-height: 2.2rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-bottom: 2px solid var(--hairline);
+  background: none;
+  font-size: 0.9rem;
+  color: var(--dust);
+}
+
+.choice:hover {
+  color: var(--starlight);
+}
+
+.choice[aria-pressed="true"] {
+  border-color: var(--sun);
+  color: var(--starlight);
+}
+
+.past-head {
+  position: sticky;
+  z-index: 4;
+  top: 3.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 2rem;
+  margin: 3.5rem calc(-1 * var(--gutter)) 0;
+  padding: 0.6rem var(--gutter) 0.7rem;
+  background: linear-gradient(var(--space) 88%, transparent);
+}
+
+.figures {
+  transition: opacity 0.25s;
+}
+
+.figures.is-loading {
+  opacity: 0.75;
+}
+
+.room .figures section {
+  scroll-margin-top: 7.5rem;
+}
+
+.figures section,
+#words,
+#known,
+#files {
+  margin-top: 3.25rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1.2rem 2rem;
+  margin: 1rem 0 0;
+}
+
+.tiles dt {
+  color: var(--dust);
+}
+
+.tiles dd {
+  margin: 0.1rem 0 0;
+  font: 300 2rem/1.15 var(--body);
+}
+
+.tiles small {
+  display: block;
+  font: 400 0.84rem/1.4 var(--body);
+  color: var(--dust);
+}
+
+/* The heatmap */
+.heat-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+}
+
+.heatmap {
+  table-layout: fixed;
+  min-width: calc(11rem + var(--columns) * 0.95rem);
+}
+
+.room .heatmap {
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+
+.heatmap tbody th,
+.heatmap thead td {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  width: 11.5rem;
+  padding: 0 0.7rem 0 0;
+  background: var(--space);
+  text-align: left;
+  font-weight: 400;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.room .heatmap thead th {
+  position: relative;
+  height: 1.4rem;
+  padding: 0;
+  font-size: 0.78rem;
+}
+
+.heatmap thead span {
+  position: absolute;
+  left: 0;
+  bottom: 0.2rem;
+  white-space: nowrap;
+}
+
+.heatmap .heat {
+  height: 1.5rem;
+  padding: 0;
+  text-align: center;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.heatmap.has-numbers {
+  min-width: calc(11rem + var(--columns) * 3.6rem);
+}
+
+.heat.is-0 {
+  background: #0d1424;
+}
+
+.heat.is-1 {
+  background: #63411a;
+}
+
+.heat.is-2 {
+  background: #8a5a20;
+}
+
+.heat.is-3 {
+  background: #b57628;
+  color: #04060d;
+}
+
+.heat.is-4 {
+  background: #de9a42;
+  color: #04060d;
+}
+
+.heat.is-5 {
+  background: #ffd590;
+  color: #04060d;
+}
+
+td.heat:hover {
+  box-shadow: inset 0 0 0 2px var(--starlight);
+}
+
+.is-around th {
+  color: var(--dust);
+}
+
+.is-around:nth-last-child(3) > * {
+  border-top: 0.6rem solid var(--space);
+  background-clip: padding-box;
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 0.4rem;
+  font-size: 0.84rem;
+  color: var(--dust);
+}
+
+.heat-legend i {
+  width: 1.4rem;
+  height: 0.7rem;
+}
+
+.heat-legend span:first-child {
+  margin-right: 0.5rem;
+}
+
+.heat-legend span:last-child {
+  margin-left: 0.5rem;
+}
+
+/* The experiences */
+.experiences td {
+  font-variant-numeric: tabular-nums;
+}
+
+.experience {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1rem;
+  text-align: left;
+}
+
+.experience::before {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--tint);
+}
+
+.experience:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.is-still {
+  color: var(--dust);
+}
+
+.columns {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 1.9rem;
+  border-bottom: 1px solid #2f3a57;
+}
+
+.columns i {
+  position: relative;
+  width: 0.62rem;
+  height: max(1px, calc(var(--height) * 100%));
+  border-radius: 3px 3px 0 0;
+  background: var(--sun-deep);
+}
+
+.columns .is-empty {
+  background: #2f3a57;
+}
+
+/* The whole height answers to the pointer, not only what is drawn. */
+.columns i::after {
+  content: "";
+  position: absolute;
+  inset: auto -1px 0;
+  height: 1.9rem;
+}
+
+.columns i:hover {
+  background: var(--sun);
+}
+
+.reach {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.reach small {
+  max-width: 15rem;
+  line-height: 1.3;
+}
+
+.detail {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.2rem 0 1rem 1.2rem;
+}
+
+.experiences .is-detail td {
+  border-top: 0;
+}
+
+.funnel {
+  list-style: none;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+}
+
+.funnel li {
+  display: grid;
+  grid-template-columns: 11rem 1fr 3.2rem;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.12rem 0;
+}
+
+.funnel i {
+  height: 0.7rem;
+  width: max(1px, calc(var(--share) * 100%));
+  border-radius: 0 4px 4px 0;
+  background: var(--sun-deep);
+}
+
+.funnel b {
+  font-weight: 400;
+  text-align: right;
+}
+
+.detail .text-button {
+  justify-self: start;
+  color: var(--sun);
+}
+
+/* What they write */
+.writings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.slip {
+  padding: 0.9rem 1.1rem 0.6rem;
+  background: var(--paper);
+  color: #1b1408;
+  transition: opacity 0.25s, transform 0.25s;
+  --accent: #1b1408;
+  --accent-ink: #efe9da;
+  --ink: #1b1408;
+}
+
+.slip.is-hidden {
+  background: #b9b3a5;
+}
+
+.slip.is-leaving {
+  opacity: 0;
+  transform: translateY(-0.6rem);
+}
+
+.slip-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+  font-size: 0.84rem;
+  color: #6b5836;
+}
+
+.slip-head b {
+  font-weight: 600;
+}
+
+.slip-head .light {
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.35rem;
+  border-color: #6b5836;
+}
+
+.slip-head time {
+  margin-left: auto;
+}
+
+.slip-text {
+  margin: 0.45rem 0 0.3rem;
+  font-size: 1.05rem;
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.slip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.2rem;
+  margin-top: 0.3rem;
+}
+
+.slip .button {
+  min-height: 2.2rem;
+  padding: 0 1.1rem;
+}
+
+.is-grave {
+  margin-left: auto;
+  color: #9c2c20;
+}
+
+.margin textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 0;
+  border-left: 2px solid #b0392b;
+  border-radius: 0;
+  background: rgb(255 255 255 / 0.4);
+  color: #9c2c20;
+  resize: vertical;
+}
+
+.margin textarea::placeholder {
+  color: #8a6a55;
+}
+
+/* One visitor */
+.visitor {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  padding: 1.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0.4rem;
+  background: var(--abyss);
+  color: var(--starlight);
+}
+
+.visitor::backdrop {
+  background: rgb(4 6 13 / 0.75);
+}
+
+.visitor h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.9rem;
+}
+
+.visitor h2 .text-button {
+  margin-left: auto;
+  font: 400 0.95rem var(--body);
+}
+
+.visitor h3 {
+  margin-top: 1.3rem;
+  font: 400 0.88rem var(--body);
+  color: var(--dust);
+}
+
+.visitor .favorites {
+  margin-top: 0.7rem;
+}
+
+.route {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0 0 0 0.9rem;
+  border-left: 1px solid #3a4666;
+}
+
+.route li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.8rem;
+  padding: 0.15rem 0;
+}
+
+.route b {
+  font-weight: 500;
+}
+
+.route span,
+.route small {
+  color: var(--dust);
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6rem;
+  color: var(--sun);
+}
+
+.files .text-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tip {
+  position: fixed;
+  z-index: 20;
+  max-width: 20rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: #1b1408;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.tip strong,
+.tip span {
+  display: block;
+}
+
+@media (max-width: 88rem) {
+  .here {
+    grid-template-columns: 1fr;
+  }
+
+  .plan {
+    max-width: 34rem;
+  }
+}
+
+@media (max-width: 64rem) {
+  .now {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .thread {
+    max-height: 22rem;
+  }
+}
+
+/* On a phone, each line of a table becomes a small block, and figures say what they are. */
+@media (max-width: 48rem) {
+  .room-bar {
+    gap: 0.9rem;
+  }
+
+  .pulse.is-lost span {
+    white-space: nowrap;
+  }
+
+  .pulse:not(.is-lost) span {
+    display: none;
+  }
+
+  /* The title goes away under the bar, the choice of a period stays. */
+  .past-head {
+    top: 1.2rem;
+  }
+
+  .room-bar .bar-button {
+    font-size: 0;
+  }
+
+  .room-bar .bar-button::before {
+    content: "×";
+    font-size: 1.5rem;
+  }
+
+  .plan-cabinet {
+    grid-auto-rows: minmax(3rem, auto);
+  }
+
+  .plan-label {
+    font-size: 0.7rem;
+  }
+
+  .people thead,
+  .visitors thead,
+  .experiences thead {
+    display: none;
+  }
+
+  .people tr,
+  .visitors tr,
+  .experiences tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem 1rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .people td,
+  .people tbody th,
+  .visitors td,
+  .visitors tbody th,
+  .experiences td,
+  .experiences tbody th {
+    padding: 0;
+    border: 0;
+  }
+
+  .people td:empty {
+    display: none;
+  }
+
+  .people tbody th,
+  .visitors tbody th,
+  .experiences tbody th,
+  .people td:last-child,
+  .visitors td:last-child,
+  .experiences .is-detail td,
+  .experiences td:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .visitors td::before,
+  .experiences td[data-label]::before,
+  .people td:nth-child(4)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.78rem;
+    color: var(--dust);
+  }
+
+  .heatmap tbody th,
+  .heatmap thead td {
+    width: 8.6rem;
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .heatmap {
+    min-width: calc(8.6rem + var(--columns) * 0.95rem);
+  }
+
+  .funnel li {
+    grid-template-columns: 8.5rem 1fr 2.8rem;
+  }
+
+  .detail {
+    padding-left: 0;
+  }
+}
