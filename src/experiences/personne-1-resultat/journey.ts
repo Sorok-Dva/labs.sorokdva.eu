@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import { clamp, damping, lerp, smoothstep } from "../../shared/math.ts"
-import type { World } from "./kit.ts"
+import type { Spot, World } from "./kit.ts"
 import type { Door, Name, PlaceId } from "./places.ts"
 
 export interface Pose {
@@ -18,14 +18,18 @@ export interface Step {
 /** How much bigger the bulb is once inside. */
 export const BULB_SCALE = 5 / 0.225
 
+/** How fast one comes closer. */
+const EASE = 2.4
+
 const UP = new THREE.Vector3(0, 1, 0)
+
+/** Seconds from one spot to another. */
+const STEP = 2.1
 
 /**
  * Where one stands in the places entered so far. `depth` is 0 in the room, 1 inside something of the room, 2 inside something of that.
  * In between, one is on the way: up to the half, still outside; from there on, already inside.
  */
-/** How fast one comes closer. */
-const EASE = 2.4
 
 export class Journey {
   way: Step[] = [{ id: "room", through: null }]
@@ -42,6 +46,13 @@ export class Journey {
   closenessGoal = 0
   private closenessSpeed = 0
   private restTime = 0
+  /** What one is looking at from close up, place by place. */
+  private readonly spots = new Map<PlaceId, string>()
+  /** The last step from one spot to another, and how much of it has been made. */
+  private step: { id: PlaceId; from: Pose; amount: number } | null = null
+  /** How much closer the wheel has gone, from 0 to 1. Below, one is about to leave. */
+  private lean = 0
+  private leanGoal = 0
   private readonly pose: Pose = { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 }
   private readonly worldOf: (id: PlaceId) => World | undefined
   private readonly size: { width: number; height: number }
@@ -104,13 +115,49 @@ export class Journey {
     this.restTime = 0
   }
 
+  spotIn = (id: PlaceId): string | null => this.spots.get(id) ?? null
+  get spot(): string | null {
+    return this.spotIn(this.id)
+  }
+
+  /** Goes to stand in a spot, or back to where one sees the whole place. With a cut, one is already there. */
+  stand(spot: string | null, isCut = false): void {
+    if (spot === this.spot || (spot && !this.world.view.spots.has(spot))) return
+    this.step = this.isStill || isCut ? null : { id: this.id, from: this.viewOf(this.id), amount: 0 }
+    this.lean = this.leanGoal = 0
+    if (spot) this.spots.set(this.id, spot)
+    else this.spots.delete(this.id)
+    Object.assign(this.look, { goalX: 0, goalY: 0 })
+  }
+
+  /** Forgets where one stood in the places that are left behind. */
+  forget(): void {
+    const kept = new Set(this.way.slice(0, this.level + 1).map(({ id }) => id))
+    for (const id of this.spots.keys()) if (!kept.has(id)) this.spots.delete(id)
+  }
+
   /** Back to where one sees the whole place. */
   stepBack(): void {
     this.closeness = this.closenessGoal = this.closenessSpeed = 0
   }
 
-  /** Comes closer, or steps back. Returns whether there was still some way to go. */
-  come(amount: number): boolean {
+  /** Whether one has come closer than where one first stood. */
+  get isClose(): boolean {
+    return this.spot ? this.leanGoal > 0.12 : this.closenessGoal > 0
+  }
+
+  /**
+   * Comes closer, or steps back. Returns whether there was still some way to go. A movement that starts from
+   * close up (`isHeld`) stops where one first stood: leaving it takes another one.
+   */
+  come(amount: number, isHeld = false): boolean {
+    if (this.spot) {
+      this.leanGoal = clamp(this.leanGoal + amount * 2.4, isHeld ? 0 : -1, 1)
+      if (this.leanGoal < -0.3) this.stand(null)
+      return true
+    }
+    // On the way back from a spot, one does not leave the place yet.
+    if (amount < 0 && this.step) return true
     if (!this.world.view.closer || (amount < 0 && this.closenessGoal <= 0)) return false
     this.closenessGoal = clamp(this.closenessGoal + amount, 0, 1)
     return true
@@ -118,6 +165,10 @@ export class Journey {
 
   advance(dt: number, isReady: (id: PlaceId) => boolean): void {
     const before = this.depth
+    if (this.step && (this.step.amount += dt / STEP) >= 1) this.step = null
+    // Whoever leans back without leaving comes back.
+    if (this.leanGoal < 0) this.leanGoal *= 1 - damping(1.5, dt)
+    this.lean += (this.leanGoal - this.lean) * damping(this.isStill ? 20 : 5, dt)
     if (this.isStill) this.closeness = this.closenessGoal
     // It starts as softly as it ends.
     else {
@@ -151,6 +202,19 @@ export class Journey {
 
   /** A place is composed for a wide window. A tall one stands further back. */
   viewOf(id: PlaceId): Pose {
+    const spot = this.spots.get(id)
+    const goal = spot ? this.spotView(this.worldOf(id)!.view.spots.get(spot)!) : this.wholeView(id)
+    if (this.step?.id !== id) return goal
+    return this.between(this.step.from, goal, smoothstep(0, 1, this.step.amount))
+  }
+
+  private spotView({ position, target, fov, wide = 1.3, closest = 0.5, detail = target }: Spot): Pose {
+    const back = Math.max(1, wide / this.aspect) * Math.exp(Math.log(closest) * this.lean)
+    const goal = target.clone().lerp(detail, Math.max(0, this.lean))
+    return { position: goal.clone().add(position.clone().sub(target).multiplyScalar(back)), target: goal, fov }
+  }
+
+  private wholeView(id: PlaceId): Pose {
     const { position, target, fov, wide, tall, isInside, closer } = this.worldOf(id)!.view
     if (isInside) return { position: position.clone(), target: target.clone(), fov: this.aspect < 1 ? Math.min(80, fov * 1.35) : fov }
     const back = Math.max(1, (this.aspect < 1 ? tall : wide) / this.aspect)
@@ -159,12 +223,15 @@ export class Journey {
     const poses = [{ position, target, fov, reached: 0 }, ...closer]
     const next = Math.max(1, poses.findIndex(({ reached }) => reached >= this.closeness))
     const [before, after] = [poses[next - 1], poses[next]]
-    const [from, to] = [stand(before), stand(after)]
-    const amount = clamp((this.closeness - before.reached) / (after.reached - before.reached), 0, 1)
-    // Distances are divided, not subtracted: the last steps are as smooth as the first ones.
+    return this.between(stand(before), stand(after), clamp((this.closeness - before.reached) / (after.reached - before.reached), 0, 1))
+  }
+
+  /** Distances are divided, not subtracted: the last steps are as smooth as the first ones. */
+  private between(from: Pose, to: Pose, amount: number): Pose {
     const [start, end] = [from.position.clone().sub(from.target), to.position.clone().sub(to.target)]
     const distance = Math.exp(lerp(Math.log(start.length()), Math.log(end.length()), amount))
-    const goal = from.target.clone().lerp(to.target, 1 - (1 - amount) ** 2)
+    const isCloser = end.length() < start.length()
+    const goal = from.target.clone().lerp(to.target, isCloser ? 1 - (1 - amount) ** 2 : amount * amount)
     return { position: start.normalize().lerp(end.normalize(), amount).normalize().multiplyScalar(distance).add(goal), target: goal, fov: lerp(from.fov, to.fov, amount) }
   }
 

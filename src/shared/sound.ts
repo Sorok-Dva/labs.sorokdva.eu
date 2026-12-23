@@ -17,6 +17,21 @@ export function isSoundOn(): boolean {
   return enabled
 }
 
+/** Whether the visitor asked for silence, which is not the same as never having asked for sound. */
+export function isSilenced(): boolean {
+  try {
+    return !enabled && localStorage.getItem(STORAGE_KEY) === "off"
+  } catch {
+    return false
+  }
+}
+
+/** Whether a sound played now would be heard at once, or was not wanted anyway. Browsers wait for a first gesture. */
+export function canBeHeard(): boolean {
+  const audio = getAudio()
+  return !audio || audio.context.state === "running"
+}
+
 export function onSoundChange(listener: Listener): void {
   listeners.add(listener)
 }
@@ -41,13 +56,18 @@ export function getAudio(): { context: AudioContext; output: GainNode } | null {
     master = context.createGain()
     master.gain.value = 0.8
     master.connect(context.destination)
+    // Asked for without a gesture, it stays asleep until the next one.
+    const wake = (): void => {
+      if (context?.state === "suspended" && enabled) void context.resume()
+    }
+    for (const kind of ["pointerdown", "pointerup", "keydown"]) addEventListener(kind, wake, { capture: true, passive: true })
   }
   if (context.state === "suspended") void context.resume()
   return { context, output: master }
 }
 
 /** Short filtered noise burst: footsteps, wood, paper, breath. */
-export function playNoise(options: { frequency: number; duration: number; gain: number; q?: number }): void {
+export function playNoise(options: { frequency: number; duration: number; gain: number; q?: number; delay?: number }): void {
   const audio = getAudio()
   if (!audio) return
   const { context: ctx, output } = audio
@@ -63,11 +83,11 @@ export function playNoise(options: { frequency: number; duration: number; gain: 
   const gain = ctx.createGain()
   gain.gain.value = options.gain
   source.connect(filter).connect(gain).connect(output)
-  source.start()
+  source.start(ctx.currentTime + (options.delay ?? 0))
 }
 
 /** Soft sine or triangle note with a percussive envelope. */
-export function playTone(options: { frequency: number; duration: number; gain: number; type?: OscillatorType }): void {
+export function playTone(options: { frequency: number; duration: number; gain: number; type?: OscillatorType; delay?: number }): void {
   const audio = getAudio()
   if (!audio) return
   const { context: ctx, output } = audio
@@ -75,7 +95,7 @@ export function playTone(options: { frequency: number; duration: number; gain: n
   oscillator.type = options.type ?? "sine"
   oscillator.frequency.value = options.frequency
   const gain = ctx.createGain()
-  const now = ctx.currentTime
+  const now = ctx.currentTime + (options.delay ?? 0)
   gain.gain.setValueAtTime(0, now)
   gain.gain.linearRampToValueAtTime(options.gain, now + 0.012)
   gain.gain.exponentialRampToValueAtTime(0.0001, now + options.duration)
