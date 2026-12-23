@@ -22,6 +22,15 @@ export class Presence {
     this.pages.delete(page)
   }
 
+  has(page: string): boolean {
+    return this.pages.has(page)
+  }
+
+  size(now = Date.now()): number {
+    this.forget(now)
+    return this.pages.size
+  }
+
   count(now = Date.now()): Partial<Record<Place, number>> {
     this.forget(now)
     const here: Partial<Record<Place, number>> = {}

@@ -68,6 +68,73 @@ body {
   z-index: 13;
 }
 
+/* What can be touched in the forest itself */
+.doorstep {
+  position: fixed;
+  z-index: 4;
+  inset: 0 auto auto 0;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: -1.6rem;
+  border-radius: 50%;
+  text-decoration: none;
+}
+
+.doorstep span {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.3rem);
+  width: max-content;
+  max-width: min(20rem, calc(50vw - 3rem));
+  transform: translateY(-50%);
+  padding: 0.3rem 0.9rem;
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--space), transparent 15%);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.doorstep.is-right span {
+  left: auto;
+  right: calc(100% + 0.3rem);
+}
+
+.doorstep:hover span,
+.doorstep:focus-visible span {
+  opacity: 1;
+}
+
+/* A finger cannot look without touching: there, it speaks after a while. */
+@media (hover: none) {
+  .doorstep span {
+    opacity: 1;
+    animation: doorstep 1s 6s backwards;
+  }
+}
+
+@keyframes doorstep {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A door left ajar lets a little light through. */
+.ajar {
+  text-decoration: underline 1px color-mix(in oklab, currentColor, transparent 72%);
+  text-underline-offset: 0.28em;
+  transition: color 0.3s, text-shadow 0.3s;
+}
+
+.ajar:hover,
+.ajar:focus-visible {
+  color: #fff0d2;
+  text-shadow: 0 0 1.1rem #ffc978;
+  text-decoration-color: currentColor;
+}
+
 .shard-note blockquote + blockquote {
   margin-top: 0;
 }

@@ -23,19 +23,20 @@ Le serveur ne publie que des histogrammes : « un trait de plus à sept pétales
 | `src/shared/community.ts` | Enregistrer une réponse, lire le registre, en sortir |
 | `src/shared/standings.ts` | Les phrases (« 12 % des visiteurs ont fait pareil ») |
 | `src/shared/presence.ts` | Signaler la page ouverte et savoir qui d'autre est là |
+| `src/shared/gathering.ts`, `src/gathering/`, `server/gathering.ts` | Ce que les pages ouvertes partagent en direct, certains jours |
 | `src/shared/road.ts` | Ce qu'est un trajet recevable dans Le bouchon fantôme, pour la page et le serveur |
 | `src/shared/moments.ts`, `signal.ts` | Les trouvailles que la page signale au fil |
 | `server/` | Le serveur : Node seul, sans dépendance, données dans un fichier SQLite |
 
 Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, le site fonctionne normalement et n'affiche aucune comparaison. Il n'y a pas de compte, donc quelqu'un d'obstiné peut toujours gonfler les chiffres, mais pas effacer les réponses des autres. Le serveur limite à 40 envois par minute et par réseau (un /64 en IPv6), gardé en mémoire une minute.
 
-**Le compteur en direct.** Chaque page visible se signale toutes les 20 secondes avec un numéro tiré au hasard à son ouverture. Le serveur le garde en mémoire, jamais dans le fichier, et l'oublie quand la page se ferme ou se cache, ou après 50 secondes de silence. Le total des visiteurs est la question `visit` du registre : un navigateur compte une fois, à son premier geste, et les robots ne comptent pas. Qui sort du registre n'est plus compté du tout.
+**Le compteur en direct.** Chaque page visible se signale toutes les 20 secondes avec un numéro tiré au hasard à son ouverture. Le serveur le garde en mémoire, jamais dans le fichier, et l'oublie quand la page se ferme ou se cache, ou après 50 secondes de silence. Une page peut aussi dire depuis combien de millisecondes on l'a touchée, et rien de plus. Pour ne pas prendre une seule personne pour plusieurs, le serveur regarde parfois de quel réseau viennent les pages, en mémoire et tant qu'elles sont ouvertes. Le fichier n'en retient qu'un jour et un nombre. Le total des visiteurs est la question `visit` du registre : un navigateur compte une fois, à son premier geste, et les robots ne comptent pas. Qui sort du registre n'est plus compté du tout.
 
 **La file du bouchon fantôme.** Chaque visiteur suit la voiture du précédent, puis la sienne est suivie par le suivant. Le serveur garde pour cela 91 positions par trajet (une toutes les demi-secondes) et sa place dans la file, sans date, sans reçu et sans lien avec le registre. Il refuse un trajet impossible : trop rapide, en marche arrière, à travers la voiture de devant ou trop loin d'elle. Après 22 conducteurs, une nouvelle file commence, et seules les trois dernières sont gardées. Le trajet d'un visiteur sorti du registre n'est pas envoyé.
 
 **Le fil.** Avec `LABS_FEED`, le serveur raconte en direct ce qui se passe dans un salon Discord : une arrivée, une première réponse, un trajet, un secret trouvé (`server/feed.ts`). Il dit toujours « quelqu'un » : ni adresse, ni numéro, ni mot tapé. Les messages partent groupés, toutes les cinq secondes au plus. L'adresse du webhook est un secret : elle ne vit que dans l'environnement du serveur, jamais dans le dépôt, la page ou les journaux. Sans elle, il n'y a pas de fil. Qui sort du registre n'y apparaît plus.
 
-En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`).
+En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`). Pour voir le site avec du monde dedans, `node tools/visitors.ts 12 http://localhost:5173` fait venir douze visiteurs fictifs, et Ctrl+C les fait partir. Le script refuse tout serveur qui n'est pas sur cet ordinateur.
 
 En production, il faut Node 22.18 ou plus récent (ou `server/Dockerfile`) et une règle nginx, à placer dans le `server` du site :
 

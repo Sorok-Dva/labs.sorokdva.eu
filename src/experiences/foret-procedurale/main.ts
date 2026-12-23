@@ -2,6 +2,7 @@ import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import * as THREE from "three"
 import { formatDuration, t } from "../../shared/i18n.ts"
+import { createInvitation } from "../../shared/invitation.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp } from "../../shared/math.ts"
 import { type Occasion, occasionOn } from "../../shared/occasions.ts"
@@ -13,6 +14,7 @@ import { playNoise, playTone } from "../../shared/sound.ts"
 import { tell } from "../../shared/standings.ts"
 import { findShard, recordTrait, trail } from "../../shared/trail.ts"
 import { Ambience } from "./ambience.ts"
+import { Doorstep } from "./doorstep.ts"
 import { Forest, type ForestState, LAYER_COUNT, type PlantedTree } from "./forest.ts"
 import { Overgrowth } from "./overgrowth.ts"
 import { isLongAbsence, Patience, type Rendezvous } from "./patience.ts"
@@ -105,6 +107,8 @@ const wonders = new Wonders(forest)
 const overgrowth = new Overgrowth()
 /** Seconds during which nothing the visitor does can break the spell: coming back always starts with a gesture. */
 const SPELL: Record<Rendezvous, number> = { seconds: 0, minutes: 16, hours: 14, years: 26 }
+const lantern = new Doorstep(t("Une fenêtre est restée allumée", "One window is still lit"), t("Toc toc. On vous ouvre sur Discord.", "Knock knock. Somebody opens, on Discord."))
+const candle = new Doorstep(t("Une bougie s’est rallumée", "One candle has come back"), t("Celle-ci se rallume toujours. La fête continue sur Discord.", "This one always comes back. The party goes on, on Discord."))
 let size: CanvasSize = { width: 1, height: 1, ratio: 1 }
 let event: { id: Rendezvous; age: number } | null = null
 let occasion: Occasion | null = null
@@ -123,6 +127,11 @@ let statusTimer = 0
 
 function toScene(x: number, y: number): [number, number] {
   return [((x / innerWidth) * 2 - 1) * forest.aspect, 1 - (y / innerHeight) * 2]
+}
+
+/** From the scene to the window. */
+function toPage(spot: { x: number; y: number } | null): { x: number; y: number } | null {
+  return spot && { x: ((spot.x / forest.aspect + 1) / 2) * innerWidth, y: ((1 - spot.y) / 2) * innerHeight }
 }
 
 function isSpellbound(): boolean {
@@ -209,24 +218,30 @@ function openLastPage(): void {
   if (document.querySelector("dialog[open]")) return
   const dialog = document.createElement("dialog")
   dialog.className = "shard-note"
-  const add = (tag: "h2" | "p" | "blockquote", text: string) => {
+  const add = (tag: "h2" | "p" | "blockquote", ...content: (string | Node)[]) => {
     const element = document.createElement(tag)
-    element.textContent = text
+    element.append(...content)
     dialog.append(element)
   }
+  const door = t("une porte ouverte", "a door open")
+  const ajar = createInvitation("ajar", door)
+  ajar.textContent = door
   add("h2", t("La dernière page", "The last page"))
   add("blockquote", t(
     "Si vous lisez ceci, quarante-deux ans ont passé, ou bien vous avez triché. Dans les deux cas, c’est ce que j’aurais fait.",
     "If you are reading this, forty-two years have gone by, or else you cheated. Either way, it is what I would have done.",
   ))
-  add("blockquote", t(
-    "Tout le monde cherche la question dont la réponse est 42. Je la connais : combien de temps faut-il laisser une porte ouverte pour être sûr que quelqu’un revienne ?",
-    "Everybody is looking for the question whose answer is 42. I know it: how long do you have to leave a door open to be sure that someone will come back?",
-  ))
+  add(
+    "blockquote",
+    t("Tout le monde cherche la question dont la réponse est 42. Je la connais : combien de temps faut-il laisser ", "Everybody is looking for the question whose answer is 42. I know it: how long do you have to leave "),
+    ajar,
+    t(" pour être sûr que quelqu’un revienne ?", " to be sure that someone will come back?"),
+  )
   add("p", t("Dans le tiroir « Chut », deux yeux clignent encore. Ils viennent de vous compter.", "In the drawer marked “Shh”, two eyes are still blinking. They have just counted you."))
   const close = document.createElement("button")
   close.type = "button"
   close.className = "button"
+  close.autofocus = true
   close.textContent = t("Laisser la porte ouverte", "Leave the door open")
   close.addEventListener("click", () => dialog.close())
   dialog.addEventListener("close", () => dialog.remove())
@@ -410,7 +425,10 @@ startLoop((dt, time) => {
   }
   // The village believes it is alone until something moves again.
   const isVillage = event?.id === "minutes" && (isSpellbound() || state.stillness > 3)
-  if (event?.id === "minutes" && !isVillage && wonders.village) narrator.interrupt(t("Chut. Tout le monde a éteint.", "Shh. Everybody turned the lights off."), 5)
+  if (event?.id === "minutes" && !isVillage && wonders.village) {
+    wonders.keepOne()
+    narrator.interrupt(wonders.hasSleepless ? t("Chut. Presque tout le monde a éteint.", "Shh. Almost everybody turned the lights off.") : t("Chut. Tout le monde a éteint.", "Shh. Everybody turned the lights off."), 5)
+  }
   wonders.village = isVillage ? Math.min(1, wonders.village + dt / 7) : 0
   if (event?.id === "minutes" && !isVillage) event = null
   if (event?.id === "seconds" && agitation > 0.8) gatherUntil = 0
@@ -420,6 +438,8 @@ startLoop((dt, time) => {
 
   forest.update(dt, time, state, isAged || trail.found.includes("foret-procedurale"))
   wonders.update(dt, time, forest.warmth, size.ratio)
+  lantern.follow(toPage(wonders.lantern))
+  candle.follow(toPage(wonders.flame))
   overgrowth.update(dt)
   ambience.update(dt, state.calm, agitation, state.stillness > 33)
   narrator.update(dt)

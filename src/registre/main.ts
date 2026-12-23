@@ -23,8 +23,8 @@ mountChrome({
       "No name, no cookie, no address. Each answer has its own random receipt, kept by your browser: nothing else can move or withdraw it, and nothing links your answers together.",
     ),
     t(
-      "Pour savoir combien de personnes sont là en ce moment, chaque page visible se signale avec un numéro tiré au hasard. Il n’est écrit nulle part et disparaît quand la page se ferme.",
-      "To know how many people are here right now, each visible page makes itself known with a random number. It is not written down anywhere and disappears when the page closes.",
+      "Pour savoir combien de personnes sont là en ce moment, chaque page visible se signale avec un numéro tiré au hasard. Il n’est écrit nulle part et disparaît quand la page se ferme. Il arrive aussi qu’une page dise aux autres qu’on vient de la toucher : jamais où, ni avec quelle touche, ni qui.",
+      "To know how many people are here right now, each visible page makes itself known with a random number. It is not written down anywhere and disappears when the page closes. Now and then, a page may also tell the others that it has just been touched: never where, nor with which key, nor by whom.",
     ),
     t(
       "Quand quelqu’un arrive, répond ou trouve un secret, le cabinet le raconte aussitôt à son propriétaire, dans un salon Discord : « quelqu’un vient d’ouvrir un tiroir ». Il ne dit jamais qui, parce qu’il ne le sait pas.",

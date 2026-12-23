@@ -3,13 +3,18 @@ export const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matc
 /** Animation loop with a clamped delta in seconds. Browsers already pause it in hidden tabs. */
 export function startLoop(onFrame: (dt: number, time: number) => void): () => void {
   let previous = performance.now()
+  let isRunning = true
   let handle = requestAnimationFrame(function frame(now) {
     const dt = Math.min(0.05, (now - previous) / 1000)
     previous = now
     onFrame(dt, now / 1000)
-    handle = requestAnimationFrame(frame)
+    // A frame can be the last one, and know it.
+    if (isRunning) handle = requestAnimationFrame(frame)
   })
-  return () => cancelAnimationFrame(handle)
+  return () => {
+    isRunning = false
+    cancelAnimationFrame(handle)
+  }
 }
 
 export interface CanvasSize {

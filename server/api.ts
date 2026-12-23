@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isIPv6 } from "node:net"
 import { type Attendance, isQuestion, type Move, type Place, PLACES, QUESTIONS, TICKET } from "../src/shared/census.ts"
+import { MAX_AGO } from "../src/shared/gathering.ts"
 import { isMoment, type Moment } from "../src/shared/moments.ts"
 import type { Feed } from "./feed.ts"
+import { Gatherings } from "./gathering.ts"
 import { Presence } from "./presence.ts"
 import { RoadStore } from "./road.ts"
 import type { CensusStore } from "./store.ts"
@@ -15,6 +17,8 @@ export const MAX_BODY = 4096
 const MAX_ANSWERS_PER_MINUTE = 40
 /** An open page calls three times a minute, and a school or a phone company can share one address. */
 const MAX_CALLS_PER_MINUTE = 120
+/** Now and then pages call more often, and an office still shares one address. */
+const MAX_BUSY_CALLS_PER_MINUTE = 2400
 /** A drive lasts most of a minute. */
 const MAX_DRIVES_PER_MINUTE = 20
 const MAX_MOMENTS_PER_MINUTE = 20
@@ -47,18 +51,20 @@ export function parseMoves(text: string): Move[] | null {
   return valid
 }
 
-/** Reads which page is where. A page without a place is leaving. Null when it makes no sense. */
-export function parsePresence(text: string): { page: string; place: Place | null } | null {
+/** Reads which page is where, and how long ago it was touched. A page without a place is leaving. Null when it makes no sense. */
+export function parsePresence(text: string): { page: string; place: Place | null; touched?: number } | null {
   let body: unknown
   try {
     body = JSON.parse(text)
   } catch {
     return null
   }
-  const { page, place = null } = (body ?? {}) as Record<string, unknown>
+  const { page, place = null, touched } = (body ?? {}) as Record<string, unknown>
   if (typeof page !== "string" || !TICKET.test(page)) return null
   if (place !== null && !PLACES.includes(place as Place)) return null
-  return { page, place: place as Place | null }
+  if (touched === undefined) return { page, place: place as Place | null }
+  if (!Number.isInteger(touched) || (touched as number) < 0 || (touched as number) > MAX_AGO) return null
+  return { page, place: place as Place | null, touched: touched as number }
 }
 
 /** Reads a drive and its place in the line. The road itself decides whether it is a possible one. Null when it makes no sense. */
@@ -106,7 +112,7 @@ class Throttle {
     this.limit = limit
   }
 
-  allows(address: string): boolean {
+  allows(address: string, limit = this.limit): boolean {
     const now = Date.now()
     if (now - this.windowStart > 60_000) {
       this.counts.clear()
@@ -116,7 +122,7 @@ class Throttle {
     const count = (this.counts.get(network) ?? 0) + 1
     if (count === 1 && this.counts.size >= MAX_NETWORKS) return false
     this.counts.set(network, count)
-    return count <= this.limit
+    return count <= limit
   }
 }
 
@@ -142,7 +148,7 @@ async function readBody(request: IncomingMessage): Promise<string | null> {
 export type CensusApi = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>
 
 /** Answers the requests made to the census, about the people present or about the road, and returns false for all the others. */
-export function createCensusApi(store: CensusStore, presence = new Presence(), road = new RoadStore(":memory:"), feed: Feed | null = null): CensusApi {
+export function createCensusApi(store: CensusStore, presence = new Presence(), road = new RoadStore(":memory:"), feed: Feed | null = null, gatherings = new Gatherings(presence, store, feed)): CensusApi {
   const throttles = {
     [CENSUS_PATH]: new Throttle(MAX_ANSWERS_PER_MINUTE),
     [PRESENCE_PATH]: new Throttle(MAX_CALLS_PER_MINUTE),
@@ -150,9 +156,14 @@ export function createCensusApi(store: CensusStore, presence = new Presence(), r
     [MOMENT_PATH]: new Throttle(MAX_MOMENTS_PER_MINUTE),
   }
   const readers = { [CENSUS_PATH]: () => store.read(), [PRESENCE_PATH]: () => readAttendance(), [ROAD_PATH]: () => road.read(), [MOMENT_PATH]: () => ({}) }
-  const readAttendance = (): Attendance => {
+  const readAttendance = (page: string | null = null): Attendance => {
     const { since, tallies } = store.read()
-    return { here: presence.count(), visitors: tallies.visit?.[0] ?? 0, since }
+    const attendance: Attendance = { here: presence.count(), visitors: tallies.visit?.[0] ?? 0, since }
+    const gathering = gatherings.read(page)
+    if (gathering) attendance.gathering = gathering
+    // As long as it lasts, it is not a memory yet.
+    else if (store.gathered) attendance.gathered = store.gathered
+    return attendance
   }
   return async (request, response) => {
     const path = (request.url ?? "").split("?")[0]
@@ -170,7 +181,9 @@ export function createCensusApi(store: CensusStore, presence = new Presence(), r
     const site = request.headers["sec-fetch-site"]
     if (site && site !== "same-origin") return send(403, { error: "Origine refusée." })
     if (!request.headers["content-type"]?.startsWith("application/json")) return send(415, { error: "Du JSON est attendu." })
-    if (!throttles[path].allows(addressOf(request))) return send(429, { error: "Trop de réponses à la fois." })
+    const address = addressOf(request)
+    const limit = path === PRESENCE_PATH && gatherings.isOn ? MAX_BUSY_CALLS_PER_MINUTE : undefined
+    if (!throttles[path].allows(address, limit)) return send(429, { error: "Trop de réponses à la fois." })
     const text = await readBody(request)
     if (text === null) {
       response.setHeader("connection", "close")
@@ -179,9 +192,11 @@ export function createCensusApi(store: CensusStore, presence = new Presence(), r
     if (path === PRESENCE_PATH) {
       const call = parsePresence(text)
       if (!call) return send(400, { error: "Présence illisible." })
-      if (call.place) presence.enter(call.page, call.place)
-      else presence.leave(call.page)
-      const attendance = readAttendance()
+      if (call.place) {
+        presence.enter(call.page, call.place)
+        gatherings.enter(call.page, networkOf(address), call.touched)
+      } else presence.leave(call.page)
+      const attendance = readAttendance(call.place && call.page)
       if (call.place) feed?.entered(call.page, call.place, Object.values(attendance.here).reduce((sum, count) => sum + count, 0))
       return send(200, attendance)
     }
