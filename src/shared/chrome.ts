@@ -14,6 +14,8 @@ export interface ChromeOptions {
   /** Paragraphs of the notice, in the current language. */
   notice: string[]
   hasSound?: boolean
+  /** Writes the title and the live count, when they must not be plain text. */
+  write?: (element: HTMLElement, text: string) => void
 }
 
 export function createLangSwitch(): HTMLElement {
@@ -63,10 +65,11 @@ export function mountChrome(options: ChromeOptions): void {
   const title = document.createElement("div")
   title.className = "bar-title"
   const name = document.createElement("h1")
-  name.textContent = options.title
+  const write = options.write ?? ((element, text) => (element.textContent = text))
+  write(name, options.title)
   const company = document.createElement("p")
   title.append(name, company)
-  attend(options.slug, (attendance, isPresent) => (company.textContent = describeCompany(attendance, options.slug, isPresent)))
+  attend(options.slug, (attendance, isPresent) => write(company, describeCompany(attendance, options.slug, isPresent)))
 
   const notice = document.createElement("dialog")
   notice.className = "notice"

@@ -52,6 +52,12 @@ function say(text: string): void {
   captionTimer = window.setTimeout(() => captionElement.classList.remove("is-visible"), 6000)
 }
 
+/** Said next to the name of a drawer: who is in there, or that nobody has seen it yet. */
+function describeInside({ isNew }: Experience, count: number): string {
+  if (count) return t(`${formatNumber(count)} à l’intérieur`, `${formatNumber(count)} inside`)
+  return isNew ? t("nouveau", "new") : ""
+}
+
 function buildIndex(): Map<string, HTMLLIElement> {
   const items = new Map<string, HTMLLIElement>()
   for (const experience of EXPERIENCES) {
@@ -62,6 +68,7 @@ function buildIndex(): Map<string, HTMLLIElement> {
     const title = document.createElement("h2")
     const inside = document.createElement("small")
     inside.className = "inside"
+    inside.textContent = describeInside(experience, 0)
     title.append(experience.title, " ", inside)
     const line = document.createElement("p")
     const enter = document.createElement("span")
@@ -89,10 +96,11 @@ attend("cabinet", (attendance, isPresent) => {
     }),
   )
   crowd.hidden = !lines.length
-  for (const [id, item] of indexItems) {
-    const count = attendance.here[id as Place] ?? 0
+  for (const experience of EXPERIENCES) {
+    const item = indexItems.get(experience.id)!
+    const count = attendance.here[experience.id as Place] ?? 0
     item.classList.toggle("is-inhabited", count > 0)
-    item.querySelector(".inside")!.textContent = count ? t(`${formatNumber(count)} à l’intérieur`, `${formatNumber(count)} inside`) : ""
+    item.querySelector(".inside")!.textContent = describeInside(experience, count)
   }
 })
 
@@ -637,6 +645,8 @@ class Hub {
 
     if (this.active) {
       const point = this.active.focusPoint(new THREE.Vector3()).applyMatrix4(this.cabinet.root.matrixWorld)
+      // The furniture must not slide under the list on its left.
+      if (!this.leaving && innerWidth > 960) point.x = Math.min(point.x, -0.55)
       const closeness = this.leaving ? 0.8 : 0.17
       this.focus.lerp(point, this.leaving ? 1 : 0.3)
       position.lerp(point, closeness)

@@ -1,0 +1,307 @@
+/* Always night: the only bright page is the one of the device. */
+:root {
+  --ground: #000;
+  --ink: #fff;
+  --ink-soft: #c9c9c9;
+  --accent: #fff;
+  --accent-ink: #000;
+}
+
+body {
+  overflow: hidden;
+}
+
+.bar {
+  background: none;
+}
+
+.engine {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  grid-template: "reading ." auto "guesses ." auto ". ." 1fr "controls controls" auto / min(38%, 36rem) 1fr;
+  gap: 1.75rem 1rem;
+  padding: 6.5rem clamp(1.25rem, 4vw, 4rem) max(1.75rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+/* Names in the picture, moved along with it. */
+.mark {
+  position: fixed;
+  z-index: 2;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding-top: 0.9rem;
+  display: grid;
+  pointer-events: none;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 0 0.6rem #000, 0 0 0.2rem #000;
+  isolation: isolate;
+  will-change: transform;
+}
+
+/* A little night behind the letters, whatever is there. */
+.mark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.2rem -1.6rem -0.9rem;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+}
+
+.mark strong {
+  font-weight: 600;
+}
+
+.mark span {
+  color: var(--ink-soft);
+}
+
+.engine::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.34) 24%, transparent 46%), linear-gradient(0deg, rgb(0 0 0 / 0.6), transparent 9rem);
+}
+
+.reading {
+  grid-area: reading;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.reading h2 {
+  max-width: 14ch;
+  font-size: clamp(2.2rem, 4vw, 3.9rem);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading p {
+  max-width: 40ch;
+  font-size: 1.12rem;
+}
+
+.reading p:empty {
+  display: none;
+}
+
+/* Numbers change all the time: the lines under them have to stay where they are. */
+[data-phase="travel"] .reading h2 {
+  min-height: 3.12em;
+}
+
+.is-toasting #first,
+[data-phase="stop"] #second {
+  font: 300 1.45rem/1.25 var(--display);
+}
+
+.guesses {
+  grid-area: guesses;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  pointer-events: auto;
+}
+
+.guesses legend {
+  margin-bottom: 0.9rem;
+  padding: 0;
+  font: 300 1.6rem/1.2 var(--display);
+}
+
+.controls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2.5rem;
+}
+
+.controls > * {
+  pointer-events: auto;
+}
+
+.device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.device select {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.device option {
+  background: #000;
+  color: #fff;
+}
+
+.time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.5rem;
+}
+
+.hurry {
+  min-height: 3.6rem;
+  min-width: 15.5rem;
+  padding: 0.6rem 1.9rem;
+  font-size: 1.08rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* The ring grows for as long as time is being hurried. */
+  box-shadow: 0 0 0 calc(var(--push, 0) * 0.7rem) color-mix(in oklab, var(--ink), transparent 82%);
+}
+
+.hurry:hover {
+  background: var(--accent);
+}
+
+.clock {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock strong {
+  font: 300 1.5rem/1.2 var(--display);
+}
+
+.clock span {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (min-width: 47.5rem) and (max-height: 47rem) {
+  .engine {
+    padding-top: 5.25rem;
+    gap: 1.25rem 1rem;
+  }
+
+  .reading h2 {
+    font-size: clamp(2rem, 3.3vw, 2.9rem);
+  }
+
+  .reading p {
+    font-size: 1.02rem;
+  }
+}
+
+@media (max-width: 47.49rem) {
+  .engine::before {
+    background: linear-gradient(180deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.42) 32%, transparent 42%), linear-gradient(0deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.4) 11rem, transparent 17rem);
+  }
+
+  .engine {
+    grid-template: "reading" auto "." 1fr "guesses" auto "controls" auto / 1fr;
+    gap: 0.75rem;
+    padding-top: 6.4rem;
+  }
+
+  .reading {
+    gap: 0.5rem;
+  }
+
+  .reading h2 {
+    max-width: none;
+    font-size: clamp(1.7rem, 7.6vw, 2.3rem);
+  }
+
+  .reading p {
+    max-width: none;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  [data-phase="travel"] .reading h2 {
+    min-height: 2.08em;
+  }
+
+  [data-phase="travel"] .reading {
+    min-height: 10rem;
+    align-content: start;
+  }
+
+  .guesses {
+    gap: 0.5rem;
+  }
+
+  .guesses legend {
+    margin-bottom: 0.6rem;
+    font-size: 1.35rem;
+  }
+
+  .guesses .button {
+    flex: 1 1 calc(50% - 0.25rem);
+    padding: 0.5rem 0.7rem;
+    font-size: 0.92rem;
+    line-height: 1.2;
+  }
+
+  .controls {
+    justify-content: flex-start;
+  }
+
+  .time {
+    width: 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .hurry {
+    width: 100%;
+  }
+
+  .clock {
+    text-align: center;
+  }
+
+  .clock strong {
+    font: 400 1.05rem/1.3 var(--display);
+    white-space: nowrap;
+  }
+
+  /* On one line whatever they are: the big button must not move under a finger. */
+  .engine-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .engine-actions .button {
+    flex: 1 1 auto;
+    padding-inline: 0.6rem;
+    font-size: 0.9rem;
+  }
+}

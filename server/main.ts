@@ -1,11 +1,19 @@
 import { createServer } from "node:http"
 import { createCensusApi } from "./api.ts"
+import { Feed } from "./feed.ts"
+import { Presence } from "./presence.ts"
+import { RoadStore } from "./road.ts"
 import { CensusStore } from "./store.ts"
 
 const port = Number(process.env.PORT ?? 4242)
 const host = process.env.HOST ?? "127.0.0.1"
-const store = new CensusStore(process.env.LABS_CENSUS ?? "data/census.sqlite")
-const answer = createCensusApi(store)
+const file = process.env.LABS_CENSUS ?? "data/census.sqlite"
+const store = new CensusStore(file)
+const road = new RoadStore(file)
+// The address of the channel is a secret. Without it, the cabinet keeps quiet.
+const channel = process.env.LABS_FEED
+const feed = channel ? new Feed(channel) : null
+const answer = createCensusApi(store, new Presence(), road, feed)
 
 const server = createServer((request, response) => {
   answer(request, response)
@@ -19,11 +27,15 @@ const server = createServer((request, response) => {
     })
 })
 server.requestTimeout = 10_000
-server.listen(port, host, () => console.log(`Census listening on http://${host}:${port}`))
+server.listen(port, host, () => {
+  console.log(`Census listening on http://${host}:${port}`)
+  feed?.opened()
+})
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     server.close(() => {
+      road.close()
       store.close()
       process.exit(0)
     })

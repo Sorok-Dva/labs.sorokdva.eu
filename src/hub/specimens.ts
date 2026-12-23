@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { childCount, childFrame, createFlower } from "../experiences/fractales-vivantes/flower.ts"
 import { compose, type Similarity, similarity } from "../experiences/fractales-vivantes/similarity.ts"
 import { TAU } from "../shared/math.ts"
@@ -221,6 +222,255 @@ function createLetters(): Specimen {
   }
 }
 
+/** Asleep on purpose, with a pointer that goes around it. */
+function createCat(): Specimen {
+  const group = new THREE.Group()
+  const fur = new THREE.MeshStandardMaterial({ color: "#e08a3c", emissive: "#7a3a08", emissiveIntensity: 0.35, roughness: 0.9 })
+  const dark = new THREE.MeshStandardMaterial({ color: "#a9581a", roughness: 0.9 })
+  const body = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.135, 20, 48).rotateX(Math.PI / 2), fur)
+  body.scale.y = 0.95
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), fur)
+  belly.scale.y = 0.62
+  const head = new THREE.Group()
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.128, 28, 20), fur)
+  skull.scale.set(1.08, 0.9, 1)
+  head.add(skull)
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.1, 4), dark)
+    ear.position.set(side * 0.075, 0.12, 0)
+    ear.rotation.z = -side * 0.25
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: "#3a1c06" }))
+    eye.position.set(side * 0.05, 0.012, 0.12)
+    eye.rotation.z = Math.PI
+    head.add(ear, eye)
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshBasicMaterial({ color: "#7c2f2a" }))
+  nose.position.set(0, -0.03, 0.13)
+  head.add(nose)
+  head.position.set(0.1, 0.11, 0.2)
+  head.rotation.set(0.25, 0.2, -0.3)
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.042, 12, 40, 2.4).rotateX(Math.PI / 2), dark)
+  tail.position.y = -0.08
+  tail.rotation.y = 0.5
+  const outline = [[0, 0], [0, -16.6], [3.8, -13], [6.6, -19.2], [9.4, -18], [6.7, -12], [12, -11.8]]
+  const arrow = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x * 0.0125, y * 0.0125)))
+  const pointer = new THREE.Mesh(new THREE.ExtrudeGeometry(arrow, { depth: 0.02, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: "#f3f1e9", emissive: "#f3f1e9", emissiveIntensity: 0.45, roughness: 0.5 }))
+  const cat = new THREE.Group()
+  cat.add(body, belly, head, tail)
+  cat.rotation.x = 0.35
+  group.add(cat, pointer)
+  return {
+    group,
+    update(time) {
+      const breath = 1 + Math.sin(time * 1.6) * 0.025
+      body.scale.set(breath, 0.95 * breath, breath)
+      cat.rotation.y = Math.sin(time * 0.3) * 0.25
+      const u = (time * 0.22) % 1
+      pointer.position.set(-0.66 + u * 1.32, 0.02 + Math.sin(u * Math.PI) ** 1.4 * 0.46, 0.24)
+      pointer.scale.setScalar(Math.min(1, u * 9, (1 - u) * 9) || 0.001)
+    },
+  }
+}
+
+/** The only lamp of the dark room. */
+function createMagnifier(): Specimen {
+  const group = new THREE.Group()
+  const brass = new THREE.MeshStandardMaterial({ color: "#e0ab5c", metalness: 1, roughness: 0.25 })
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.026, 16, 64), brass)
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.036, 0.34, 18), new THREE.MeshStandardMaterial({ color: "#14100a", roughness: 0.4 }))
+  handle.position.set(0.32, -0.32, 0)
+  handle.rotation.z = Math.PI / 4
+  const lens = new THREE.Mesh(
+    new THREE.CircleGeometry(0.245, 48),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { time: { value: 0 } },
+      vertexShader: /* glsl */ `varying vec2 vP; void main() { vP = position.xy / 0.245; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `uniform float time; varying vec2 vP; void main() {
+        float glow = smoothstep(1.15, 0.0, length(vP)) * (0.85 + 0.15 * sin(time * 2.0));
+        float shine = smoothstep(0.16, 0.0, abs(length(vP - vec2(0.35, -0.35)) - 1.12)) * step(vP.x, 0.1) * step(0.0, vP.y);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.82, 0.2), vec3(1.0, 0.98, 0.85), glow), 0.25 + glow * 0.6 + shine * 0.4);
+      }`,
+    }),
+  )
+  // What it finds: a chair, alone.
+  const wood = new THREE.MeshBasicMaterial({ color: "#1a1000" })
+  const chair = new THREE.Group()
+  for (const [w, h, x, y] of [[0.16, 0.022, 0, 0], [0.018, 0.13, -0.066, -0.07], [0.018, 0.13, 0.066, -0.07], [0.018, 0.17, -0.066, 0.09], [0.018, 0.17, 0.066, 0.09], [0.13, 0.02, 0, 0.15], [0.13, 0.02, 0, 0.09]]) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), wood)
+    part.position.set(x, y, 0.012)
+    chair.add(part)
+  }
+  group.add(ring, handle, lens, chair)
+  const uniforms = (lens.material as THREE.ShaderMaterial).uniforms
+  return {
+    group,
+    update(time) {
+      uniforms.time.value = time
+      group.rotation.set(-0.08, Math.sin(time * 0.6) * 0.45, Math.sin(time * 0.4) * 0.08)
+    },
+  }
+}
+
+/** A phone on its way, very slowly. Here its light can be seen leaving. */
+function createPhone(): Specimen {
+  const group = new THREE.Group()
+  const phone = new THREE.Group()
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.6, 0.04, 4, 0.02), new THREE.MeshStandardMaterial({ color: "#1b2236", metalness: 0.7, roughness: 0.3 }))
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.265, 0.56), new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffffff").multiplyScalar(1.6) }))
+  screen.position.z = 0.0215
+  phone.add(shell, screen)
+  const count = 90
+  const random = createRandom(42)
+  const photons = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.004, 0.075), new THREE.MeshBasicMaterial({ color: "#d6fff8", transparent: true, opacity: 0.85 }), count)
+  photons.frustumCulled = false
+  const seeds = Array.from({ length: count }, () => ({ x: (random() - 0.5) * 0.24, y: (random() - 0.5) * 0.52, turn: random() * TAU, lean: Math.asin(Math.sqrt(random())) * 0.8, start: random() }))
+  phone.add(photons)
+  phone.rotation.set(-0.12, 0.75, 0.1)
+  group.add(phone)
+  const direction = new THREE.Vector3()
+  return {
+    group,
+    update(time) {
+      seeds.forEach(({ x, y, turn, lean, start }, i) => {
+        const travel = (start + time * 0.6) % 1
+        direction.set(Math.sin(lean) * Math.cos(turn), Math.sin(lean) * Math.sin(turn), Math.cos(lean))
+        dummy.position.set(x, y, 0.03).addScaledVector(direction, travel * 0.7)
+        dummy.lookAt(x + direction.x * 9, y + direction.y * 9, 0.03 + direction.z * 9)
+        dummy.scale.setScalar(1 - travel)
+        dummy.updateMatrix()
+        photons.setMatrixAt(i, dummy.matrix)
+      })
+      dummy.scale.setScalar(1)
+      dummy.rotation.set(0, 0, 0)
+      photons.instanceMatrix.needsUpdate = true
+      phone.position.z = -0.06 + Math.sin(time * 0.5) * 0.04
+    },
+  }
+}
+
+function createStiltedAnt(): Specimen {
+  const group = new THREE.Group()
+  const shell = new THREE.MeshStandardMaterial({ color: "#3a1a0a", roughness: 0.3, metalness: 0.15 })
+  const thorax = new THREE.MeshStandardMaterial({ color: "#9a3d17", roughness: 0.4 })
+  const bristle = new THREE.MeshStandardMaterial({ color: "#fff1cf", emissive: "#fff1cf", emissiveIntensity: 0.25, roughness: 0.8 })
+  const ant = new THREE.Group()
+  const ball = (material: THREE.Material, x: number, y: number, rx: number, ry: number) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), material)
+    mesh.scale.set(rx, ry, ry)
+    mesh.position.set(x, y, 0)
+    ant.add(mesh)
+  }
+  ball(shell, -0.2, 0.02, 0.14, 0.095)
+  ball(thorax, 0.02, 0, 0.1, 0.045)
+  ball(shell, 0.18, 0.02, 0.075, 0.066)
+  const up = new THREE.Vector3(0, 1, 0)
+  const [from, to, along] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  const segment = (radius: number, material: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 8), material)
+    ant.add(mesh)
+    return mesh
+  }
+  const stretch = (mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) => {
+    along.subVectors(b, a)
+    const length = along.length()
+    mesh.position.copy(a).addScaledVector(along, 0.5)
+    mesh.quaternion.setFromUnitVectors(up, along.divideScalar(length))
+    mesh.scale.set(1, length, 1)
+  }
+  const legs = [-1, 1].flatMap((side) => [0.07, 0.02, -0.04].map((hip, i) => ({ side, hip, reach: [0.2, 0, -0.22][i], group: (i + (side > 0 ? 1 : 0)) % 2, thigh: segment(0.0085, shell), shin: segment(0.0065, shell), stilt: segment(0.006, bristle) })))
+  for (const side of [-1, 1]) {
+    const feeler = segment(0.005, shell)
+    stretch(feeler, new THREE.Vector3(0.22, 0.05, side * 0.03), new THREE.Vector3(0.34, 0.12, side * 0.1))
+  }
+  ant.position.y = 0.12
+  group.add(ant)
+  const [knee, ankle] = [new THREE.Vector3(), new THREE.Vector3()]
+  return {
+    group,
+    update(time) {
+      const walk = time * 1.5
+      for (const leg of legs) {
+        const phase = (walk + leg.group) % 2
+        const swing = phase < 1 ? phase : 2 - phase
+        const lift = phase < 1 ? Math.sin(phase * Math.PI) * 0.06 : 0
+        from.set(leg.hip, 0, leg.side * 0.03)
+        to.set(leg.hip + leg.reach + (swing - 0.5) * 0.13, -0.42 + lift, leg.side * 0.27)
+        knee.set((from.x + to.x) / 2, 0.13 + lift, leg.side * 0.15)
+        ankle.lerpVectors(knee, to, 0.45)
+        stretch(leg.thigh, from, knee)
+        stretch(leg.shin, knee, ankle)
+        stretch(leg.stilt, ankle, to)
+      }
+      ant.position.y = 0.12 + Math.sin(walk * TAU) * 0.008
+      group.rotation.set(0.16, 0.55 + Math.sin(time * 0.35) * 0.35, 0)
+    },
+  }
+}
+
+/** Twenty-two cars on a round track, really driven: the jam that goes around backwards is nobody's idea. */
+function createRingRoad(): Specimen {
+  const group = new THREE.Group()
+  const count = 22
+  const length = 230
+  const [rx, rz] = [0.74, 0.3]
+  const track = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 4, 96).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#241a45", roughness: 0.95 }))
+  track.scale.set(rx, 0.12, rz)
+  group.add(track)
+  const cars = new THREE.InstancedMesh(new RoundedBoxGeometry(0.085, 0.042, 0.046, 2, 0.012), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4, emissive: "#ffffff", emissiveIntensity: 0.12 }), count)
+  const lights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff" }), count)
+  cars.frustumCulled = lights.frustumCulled = false
+  group.add(cars, lights)
+  const random = createRandom(22)
+  const position = Array.from({ length: count }, (_, i) => (i * length) / count + random() * 0.5)
+  const speed = Array.from({ length: count }, () => 7)
+  const [pale, hot, color] = [new THREE.Color("#b9a0ff"), new THREE.Color("#ff3b30"), new THREE.Color()]
+  const drive = (dt: number) => {
+    const wanted = position.map((x, i) => {
+      const gap = (((position[(i + 1) % count] - x) % length) + length) % length
+      return 6.75 * (Math.tanh(0.336 * (gap - 10.45)) + 0.913)
+    })
+    for (let i = 0; i < count; i++) {
+      speed[i] = Math.max(0, speed[i] + (wanted[i] - speed[i]) * 1.6 * dt)
+      position[i] += speed[i] * dt
+    }
+  }
+  // Long enough for the jam to be there when the drawer opens.
+  for (let i = 0; i < 6000; i++) drive(0.04)
+  let previous = 0
+  return {
+    group,
+    update(time) {
+      const elapsed = Math.min(0.1, Math.max(0, time - previous))
+      previous = time
+      for (let i = 0; i < 4; i++) drive(elapsed / 1.6)
+      for (let i = 0; i < count; i++) {
+        const angle = (position[i] / length) * TAU
+        dummy.position.set(Math.cos(angle) * rx, 0.03, -Math.sin(angle) * rz)
+        dummy.rotation.set(0, Math.atan2(Math.cos(angle) * rz, -Math.sin(angle) * rx), 0)
+        dummy.updateMatrix()
+        cars.setMatrixAt(i, dummy.matrix)
+        const slow = 1 - Math.min(1, speed[i] / 7)
+        cars.setColorAt(i, color.copy(pale).lerp(hot, slow * 0.75))
+        dummy.translateX(-0.046)
+        dummy.scale.setScalar(0.6 + slow * 1.1)
+        dummy.updateMatrix()
+        dummy.scale.setScalar(1)
+        lights.setMatrixAt(i, dummy.matrix)
+        lights.setColorAt(i, color.copy(hot).multiplyScalar(0.7 + slow * 1.6))
+      }
+      dummy.rotation.set(0, 0, 0)
+      for (const mesh of [cars, lights]) {
+        mesh.instanceMatrix.needsUpdate = true
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      }
+      group.rotation.set(0.5, Math.sin(time * 0.25) * 0.15, 0)
+    },
+  }
+}
+
 const FACTORIES: Record<SpecimenKind, () => Specimen> = {
   microcosm: createDrop,
   swarm: createSchool,
@@ -228,6 +478,11 @@ const FACTORIES: Record<SpecimenKind, () => Specimen> = {
   illusions: createOpSphere,
   fractals: createBloom,
   letters: createLetters,
+  cat: createCat,
+  magnifier: createMagnifier,
+  phone: createPhone,
+  ant: createStiltedAnt,
+  ring: createRingRoad,
 }
 
 export function createSpecimen(kind: SpecimenKind): Specimen {

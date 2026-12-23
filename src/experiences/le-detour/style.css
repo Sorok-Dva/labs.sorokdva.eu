@@ -1,0 +1,114 @@
+:root {
+  --ground: #cddcc6;
+  --ink: #15251d;
+  --ink-soft: #3c5046;
+  --accent: #15251d;
+  --accent-ink: #e6efe1;
+}
+
+body {
+  overflow: hidden;
+}
+
+.stage {
+  cursor: none;
+}
+
+.stage:focus-visible {
+  outline-offset: -4px;
+}
+
+.is-over .stage {
+  cursor: default;
+}
+
+.order {
+  position: fixed;
+  z-index: 3;
+  top: 13%;
+  left: 50%;
+  width: min(40rem, calc(100vw - 2 * var(--gutter)));
+  transform: translateX(-50%);
+  text-align: center;
+  font: 300 clamp(1.5rem, 3.4vw, 2.6rem) / 1.15 var(--display);
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.verdict {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  overflow: auto;
+  display: grid;
+  align-items: center;
+  padding: 5.5rem var(--gutter) 2.5rem clamp(1.25rem, 5vw, 4.5rem);
+  pointer-events: none;
+}
+
+.verdict-text {
+  width: min(27rem, 100%);
+  display: grid;
+  gap: 1.1rem;
+  pointer-events: auto;
+}
+
+.verdict h2 {
+  font-size: clamp(2rem, 3.9vw, 3.1rem);
+  line-height: 1.05;
+}
+
+.verdict p {
+  font-size: 1.05rem;
+}
+
+.passages {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0.35rem 0.8rem;
+}
+
+.passages i {
+  width: 1.5rem;
+  height: 0.3rem;
+  align-self: center;
+  border-radius: 1rem;
+  background: var(--tint);
+}
+
+.passages dt {
+  font-weight: 600;
+}
+
+.passages dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.verdict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (max-width: 60rem) {
+  .order {
+    top: 7rem;
+  }
+
+  .verdict {
+    align-items: end;
+    padding: 46svh var(--gutter) 1.5rem;
+  }
+
+  .verdict h2 {
+    font-size: 1.75rem;
+  }
+
+  .verdict-text {
+    width: 100%;
+    gap: 0.8rem;
+  }
+}

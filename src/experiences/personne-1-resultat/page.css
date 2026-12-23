@@ -1,0 +1,485 @@
+/* The yellow is the one browsers use to mark what a search has found. */
+:root {
+  --ground: #000;
+  --ink: #fff6d1;
+  --ink-soft: #b9b08c;
+  --accent: #ffe04a;
+  --accent-ink: #000;
+}
+
+body {
+  overflow: hidden;
+}
+
+/* Said, but not written: a search must only find the things of the room. */
+[data-said]::after {
+  content: attr(data-said);
+}
+
+/* Hidden or not, a word never makes the page wider than the screen. */
+#words,
+#elsewhere {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.word {
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+/* Things keep their name to themselves until one points at them. */
+.word:not(.is-stray, .is-hint) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+
+.word:is(.is-pointed, :hover, :focus-within) {
+  z-index: 1;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The rest of the site hides these for good. Here the browser has to be able to find them. */
+.word[hidden="until-found"] {
+  display: block !important;
+}
+
+.word button {
+  padding: 0.05rem 0.4rem;
+  border: 0;
+  border-radius: 0.15rem;
+  background: var(--accent);
+  color: #000;
+  font: 500 1rem/1.35 var(--body);
+  white-space: nowrap;
+}
+
+/* What the author left there shines like Vega, not like a search. */
+.word button.is-memory {
+  background: #dbe6ff;
+}
+
+/* A little door: this one can be entered. */
+.word button.is-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.word button.is-door::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.8rem;
+  border-radius: 0.25rem 0.25rem 0 0;
+  background: #000;
+}
+
+@media (hover: hover) {
+  .word button.is-door:hover::after,
+  .word button.is-door:focus-visible::after {
+    content: attr(data-enter);
+    width: auto;
+    height: auto;
+    padding: 0 0.35rem;
+    background: #000;
+    color: #fff6d1;
+    font-size: 0.85rem;
+  }
+}
+
+.word.is-glimpse button {
+  opacity: 0.45;
+}
+
+/* Words that belong to no thing yet: rare ones, and the verbs. */
+.word.is-stray {
+  left: 50%;
+  top: 42%;
+  color: #000;
+  font: 500 1rem/1.35 var(--body);
+}
+
+.word.is-stray.is-glimpse {
+  padding: 0.05rem 0.4rem;
+  background: #dbe6ff;
+  opacity: 0.45;
+}
+
+/* Something can be felt there: the dust of the scene shows it, this is only for the keyboard. */
+.word.is-hint {
+  pointer-events: none;
+}
+
+.word.is-hint button {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: none;
+}
+
+/* Somebody is looking at you from inside that one. */
+.word.is-fled button.is-door::after {
+  content: "" !important;
+  width: 1.5rem;
+  height: 1.05rem;
+  padding: 0;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: radial-gradient(circle at 32% 55%, #e4edff 0.13rem, transparent 0.17rem), radial-gradient(circle at 68% 55%, #e4edff 0.13rem, transparent 0.17rem), #000;
+  animation: blink 3.4s steps(1) infinite;
+}
+
+.word.is-fled button {
+  box-shadow: 0 0 1.4rem rgba(255, 224, 74, 0.55);
+}
+
+@keyframes blink {
+  0%,
+  46%,
+  52%,
+  94% {
+    background-size: auto;
+  }
+
+  48%,
+  97% {
+    background-image: none;
+    background-color: #000;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word.is-fled button.is-door::after {
+    animation: none;
+  }
+}
+
+.is-travelling #words,
+.is-travelling .trail,
+.is-travelling .voice,
+.is-out #words {
+  opacity: 0;
+}
+
+.is-travelling .word,
+.is-travelling .trail,
+.is-out .word {
+  pointer-events: none;
+}
+
+#words,
+.trail,
+.voice {
+  transition: opacity 0.35s;
+}
+
+.voice.is-memory {
+  color: #dbe6ff;
+}
+
+.whereabouts {
+  position: fixed;
+  z-index: 3;
+  top: calc(var(--bar-height) + 0.75rem);
+  left: var(--gutter);
+  max-width: calc(50vw - 14rem);
+  color: var(--ink-soft);
+}
+
+.trail {
+  display: flex;
+  align-items: baseline;
+  /* Some skies are bright. In the dark, this cannot be seen. */
+  background: rgb(4 6 14 / 0.62);
+  box-shadow: 0 0 0.9rem 0.7rem rgb(4 6 14 / 0.62);
+  gap: 0.35rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.hunt {
+  margin: 0.3rem 0 0;
+  color: #dbe6ff;
+}
+
+.hunt[hidden] {
+  display: none;
+}
+
+.trail[hidden] {
+  display: none;
+}
+
+.trail button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trail button:hover {
+  color: var(--ink);
+}
+
+.trail .trail-out {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.trail-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.trail-steps > * + *::before {
+  content: "/";
+  margin: 0 0.45rem;
+  color: var(--ink-soft);
+}
+
+.trail-steps strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.notebook {
+  width: min(62rem, calc(100vw - 2 * var(--gutter)));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.notebook ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.notebook li button {
+  width: 100%;
+  padding: 0.35rem 0.2rem 0.5rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  color: inherit;
+  font: 400 0.85rem/1.2 var(--body);
+  cursor: pointer;
+}
+
+.notebook li button:hover,
+.notebook li button:focus-visible {
+  background: rgba(255, 246, 209, 0.09);
+}
+
+.notebook li span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notebook svg {
+  display: block;
+  width: 3.4rem;
+  margin: 0 auto 0.2rem;
+  fill: #070706;
+  stroke: #ffeca0;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.notebook .is-memory svg {
+  stroke: #dbe6ff;
+}
+
+.notebook svg .is-line {
+  fill: none;
+}
+
+.voice {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--actions-height, 2.9rem) + 1rem);
+  width: min(58rem, calc(100vw - 2 * var(--gutter)));
+  transform: translateX(-50%);
+  text-align: center;
+  font: 300 clamp(1.35rem, 2.2vw, 1.9rem) / 1.25 var(--display);
+  text-wrap: balance;
+  white-space: pre-line;
+  text-shadow: 0 0 1rem #000, 0 0 0.3rem #000;
+  pointer-events: none;
+}
+
+/* Nothing to see yet: the voice is in the middle of the dark. */
+.is-dark .voice {
+  bottom: auto;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(1.7rem, 3.8vw, 3rem);
+}
+
+.room-actions {
+  position: fixed;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.requests:not([hidden]) {
+  display: contents;
+}
+
+.finder {
+  width: 22rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 999px;
+  background: #000;
+}
+
+.finder:focus-within {
+  border-color: var(--accent);
+}
+
+.finder input {
+  flex: 1;
+  min-width: 0;
+  height: 2.9rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1.05rem;
+}
+
+.finder input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.finder output {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .finder {
+    position: fixed;
+    top: 6.2rem;
+    left: var(--gutter);
+    width: calc(100vw - 2 * var(--gutter));
+  }
+
+  .whereabouts {
+    top: 9.7rem;
+    right: var(--gutter);
+    max-width: none;
+  }
+
+  .trail {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    font-size: 0.95rem;
+  }
+
+  .voice {
+    bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + max(2.9rem, var(--actions-height, 0px)) + 0.85rem);
+    font-size: 1.25rem;
+  }
+
+  .word button {
+    font-size: 0.9rem;
+  }
+}
+
+/* A real sheet of paper, with the folds of the plane it was. */
+.letter {
+  --fold: color-mix(in oklab, #1b2543, transparent 90%);
+  width: min(44rem, calc(100vw - 2 * var(--gutter)));
+  max-width: none;
+  max-height: calc(100dvh - 3rem);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 2px;
+  background: #e8edf7;
+  color: #1b2543;
+  outline: none;
+}
+
+.letter::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+
+.letter article {
+  padding: clamp(1.75rem, 7vw, 4rem) clamp(1.4rem, 7vw, 4.25rem);
+  background:
+    linear-gradient(to right, transparent calc(50% - 1px), var(--fold) 50%, transparent calc(50% + 2px)),
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--fold) 50%, transparent calc(50% + 2px)) left top / 50% 22rem no-repeat,
+    linear-gradient(to top left, transparent calc(50% - 1px), var(--fold) 50%, transparent calc(50% + 2px)) right top / 50% 22rem no-repeat;
+}
+
+.letter p {
+  margin: 0 0 1.2em;
+  font: 400 1.05rem/1.75 var(--body);
+  text-wrap: pretty;
+}
+
+.letter .letter-signature {
+  margin: 2rem 0 0;
+  text-align: right;
+  font-size: 1.2rem;
+}
+
+.letter footer {
+  margin-top: 3.5rem;
+  color: #46527a;
+}
+
+.letter footer p {
+  font-size: 0.98rem;
+}
+
+.letter .letter-later {
+  color: #1b2543;
+}
+
+.letter .button {
+  margin-top: 1rem;
+  background: #1b2543;
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .letter[open] {
+    transform-origin: top;
+    animation: unfold 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      transform: perspective(70rem) translateY(3rem) rotateX(-62deg) scale(0.8);
+    }
+  }
+}

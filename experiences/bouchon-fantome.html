@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="The phantom jam, follow the visitor before you">Le bouchon fantôme, suivez le visiteur d’avant</title>
+    <meta name="description" content="Vous roulez derrière la voiture du visiteur précédent, qui suivait celle d’avant. Un bouchon se forme, et personne ne l’a voulu." data-en="You drive behind the car of the previous visitor, who was following the one before. A jam appears, and nobody meant it." />
+    <meta property="og:title" content="Le bouchon fantôme" data-en="The phantom jam" />
+    <meta property="og:description" content="Suivez la voiture du visiteur précédent. Le prochain suivra la vôtre." data-en="Follow the car of the previous visitor. The next one will follow yours." />
+    <meta name="theme-color" content="#1d1440" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/bouchon-fantome/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <main class="drive">
+      <div class="telling" id="telling">
+        <h2 id="line"></h2>
+        <p id="detail"></p>
+        <p class="crowd" id="crowd"></p>
+      </div>
+      <p class="warning" id="warning" role="status"></p>
+      <div class="dashboard" id="dashboard" hidden>
+        <p><b id="speed"></b> km/h</p>
+        <p id="gap"></p>
+      </div>
+      <div class="drive-actions">
+        <button type="button" class="button" id="main"></button>
+        <button type="button" class="button is-quiet" id="share" hidden data-en="Share">Partager</button>
+      </div>
+    </main>
+  </body>
+</html>

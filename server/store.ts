@@ -65,8 +65,8 @@ export class CensusStore {
     return { since: this.since, tallies: Object.fromEntries(this.tallies) }
   }
 
-  /** Sending the same moves again changes nothing. */
-  apply(moves: readonly Move[]): void {
+  /** Sending the same moves again changes nothing. Returns the answers given for the first time. */
+  apply(moves: readonly Move[]): { question: QuestionId; to: number }[] {
     const steps: { question: QuestionId; from: number | null; to: number | null }[] = []
     this.database.exec("BEGIN")
     try {
@@ -90,6 +90,7 @@ export class CensusStore {
       if (to !== null) tally[to]++
       this.size += Number(to !== null) - Number(from !== null)
     }
+    return steps.flatMap(({ question, from, to }) => (from === null && to !== null ? [{ question, to }] : []))
   }
 
   close(): void {

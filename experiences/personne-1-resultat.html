@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="Nobody: 1 result">Personne : 1 résultat</title>
+    <meta name="description" content="Une pièce entièrement noire. La seule lampe, c’est la recherche de votre navigateur." data-en="An entirely dark room. The only lamp is your browser’s own search." />
+    <meta property="og:title" content="Personne : 1 résultat" data-en="Nobody: 1 result" />
+    <meta property="og:description" content="Une pièce noire. La seule lampe, c’est la recherche de votre navigateur." data-en="A dark room. The only lamp is your browser’s own search." />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/personne-1-resultat/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <main id="room">
+      <div id="words"></div>
+      <div class="whereabouts">
+        <nav class="trail" id="trail" hidden></nav>
+        <p class="hunt" id="hunt" hidden></p>
+      </div>
+      <p class="voice" id="voice" role="status"></p>
+      <div class="room-actions">
+        <form class="finder" id="finder" role="search">
+          <input type="text" id="query" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+          <output id="count" for="query"></output>
+        </form>
+        <button type="button" class="button" id="go" hidden></button>
+        <a class="button" id="out" target="_blank" rel="noopener" hidden></a>
+        <button type="button" class="button" id="read" hidden></button>
+        <button type="button" class="button" id="listen" hidden></button>
+        <div class="requests" id="requests" hidden></div>
+        <button type="button" class="text-button" id="map" hidden></button>
+        <button type="button" class="button" id="share" hidden></button>
+        <button type="button" class="button is-quiet" id="again" hidden></button>
+      </div>
+    </main>
+  </body>
+</html>

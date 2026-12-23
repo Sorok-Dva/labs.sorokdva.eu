@@ -27,6 +27,10 @@ mountChrome({
       "To know how many people are here right now, each visible page makes itself known with a random number. It is not written down anywhere and disappears when the page closes.",
     ),
     t(
+      "Quand quelqu’un arrive, répond ou trouve un secret, le cabinet le raconte aussitôt à son propriétaire, dans un salon Discord : « quelqu’un vient d’ouvrir un tiroir ». Il ne dit jamais qui, parce qu’il ne le sait pas.",
+      "When somebody arrives, answers or finds a secret, the cabinet immediately tells its owner, in a Discord channel: “somebody has just opened a drawer”. It never says who, because it does not know.",
+    ),
+    t(
       `Une comparaison ne s’affiche qu’à partir de ${MIN_OTHERS} autres personnes.`,
       `A comparison only shows up once there are at least ${MIN_OTHERS} other people.`,
     ),
@@ -52,6 +56,12 @@ const ENTRIES: Entry[] = [
   { question: "eye-error", title: t("De combien le décor les trompe-t-il ?", "How far off does the scenery put them?"), path: "/experiences/illusions-visuelles", invitation: t("Se faire avoir", "Get fooled") },
   { question: "extinct-species", title: t("Combien d’espèces ont-ils laissé mourir ?", "How many species did they let die?"), path: "/experiences/microcosm", invitation: t("Éclairer une goutte d’eau", "Light a drop of water") },
   { question: "silent-letters", title: t("Combien de lettres ont-ils fait tomber ?", "How many letters did they drop?"), path: "/experiences/lettres-muettes", invitation: t("Écrire une phrase", "Write a sentence") },
+  { question: "detour-most", title: t("À quoi ont-ils laissé le plus de place ?", "What did they leave the most room to?"), path: "/experiences/le-detour", invitation: t("Traverser l’écran", "Cross the screen") },
+  { question: "dark-first", title: t("Qu’ont-ils trouvé en premier dans le noir ?", "What did they find first in the dark?"), path: "/experiences/personne-1-resultat", invitation: t("Chercher dans le noir", "Search in the dark") },
+  { question: "dark-depth", title: t("Combien de portes ont-ils passées dans le noir ?", "How many doors did they go through in the dark?"), path: "/experiences/personne-1-resultat", invitation: t("Entrer dans quelque chose", "Go inside something") },
+  { question: "screen-guess", title: t("En un an dans l’espace, jusqu’où un écran allumé se pousserait-il ?", "How far would a lit screen push itself in a year in space?"), path: "/experiences/ecran-moteur", invitation: t("Voir jusqu’où il va", "See how far it gets") },
+  { question: "ant-overshoot", title: t("De combien ont-ils dépassé le nid ?", "How far past the nest did they go?"), path: "/experiences/les-echasses", invitation: t("Rentrer au nid", "Go back to the nest") },
+  { question: "jam-slowest", title: t("Jusqu’où ont-ils ralenti ?", "How slow did they get?"), path: "/experiences/bouchon-fantome", invitation: t("Prendre le volant", "Take the wheel") },
 ]
 
 /** Longest row, in stars. */

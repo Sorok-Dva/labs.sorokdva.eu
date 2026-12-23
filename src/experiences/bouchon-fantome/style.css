@@ -1,0 +1,114 @@
+:root {
+  --ground: #1d1440;
+  --ink: #f4eefe;
+  --ink-soft: #bfb2dd;
+  --accent: #ffb3a1;
+  --accent-ink: #2a0f22;
+}
+
+body {
+  overflow: hidden;
+}
+
+.stage {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.is-over .stage {
+  cursor: default;
+}
+
+.drive {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 5.5rem var(--gutter) max(1.75rem, env(safe-area-inset-bottom));
+  text-align: center;
+  pointer-events: none;
+}
+
+.telling {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+}
+
+.telling h2 {
+  max-width: 24ch;
+  font-size: clamp(1.7rem, 3.9vw, 3rem);
+}
+
+.telling p {
+  max-width: 54ch;
+  font-size: 1.08rem;
+}
+
+.telling p:empty,
+.telling h2:empty {
+  display: none;
+}
+
+.warning {
+  min-height: 2.2rem;
+  font: 300 clamp(1.3rem, 2.6vw, 2rem) / 1.2 var(--display);
+}
+
+.dashboard {
+  margin-top: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 2.5rem;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard p:first-child {
+  color: var(--ink);
+}
+
+.dashboard p:last-child {
+  min-width: 8.5rem;
+  text-align: left;
+}
+
+.dashboard b {
+  font: 300 clamp(3rem, 7vw, 5rem) / 1 var(--display);
+}
+
+.drive-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.dashboard:not([hidden]) + .drive-actions {
+  margin-top: 0;
+  min-height: 0;
+}
+
+.drive-actions > * {
+  pointer-events: auto;
+}
+
+@media (max-width: 40rem) {
+  .drive {
+    padding-top: 7rem;
+  }
+
+  .is-over .telling h2 {
+    font-size: 1.55rem;
+  }
+
+  .is-over .telling p {
+    font-size: 0.98rem;
+  }
+}

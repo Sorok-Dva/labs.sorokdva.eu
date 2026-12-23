@@ -1,15 +1,23 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isIPv6 } from "node:net"
 import { type Attendance, isQuestion, type Move, type Place, PLACES, QUESTIONS, TICKET } from "../src/shared/census.ts"
+import { isMoment, type Moment } from "../src/shared/moments.ts"
+import type { Feed } from "./feed.ts"
 import { Presence } from "./presence.ts"
+import { RoadStore } from "./road.ts"
 import type { CensusStore } from "./store.ts"
 
 export const CENSUS_PATH = "/api/census"
 export const PRESENCE_PATH = "/api/presence"
+export const ROAD_PATH = "/api/road"
+export const MOMENT_PATH = "/api/moment"
 export const MAX_BODY = 4096
 const MAX_ANSWERS_PER_MINUTE = 40
 /** An open page calls three times a minute, and a school or a phone company can share one address. */
 const MAX_CALLS_PER_MINUTE = 120
+/** A drive lasts most of a minute. */
+const MAX_DRIVES_PER_MINUTE = 20
+const MAX_MOMENTS_PER_MINUTE = 20
 /** Networks allowed to write during the same minute. Bounds the memory and the load, whatever the number of addresses. */
 const MAX_NETWORKS = 2000
 
@@ -51,6 +59,29 @@ export function parsePresence(text: string): { page: string; place: Place | null
   if (typeof page !== "string" || !TICKET.test(page)) return null
   if (place !== null && !PLACES.includes(place as Place)) return null
   return { page, place: place as Place | null }
+}
+
+/** Reads a drive and its place in the line. The road itself decides whether it is a possible one. Null when it makes no sense. */
+export function parseDrive(text: string): { line: number; place: number; drive: unknown } | null {
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const { line, place, drive } = (body ?? {}) as Record<string, unknown>
+  if (!Number.isSafeInteger(line) || !Number.isSafeInteger(place) || !Array.isArray(drive)) return null
+  return { line: line as number, place: place as number, drive }
+}
+
+/** Reads what has just happened. Null when it is none of the things that can happen. */
+export function parseMoment(text: string): Moment | null {
+  try {
+    const { moment } = (JSON.parse(text) ?? {}) as Record<string, unknown>
+    return isMoment(moment) ? moment : null
+  } catch {
+    return null
+  }
 }
 
 /** One IPv6 subscriber owns a whole /64, so only the network counts. */
@@ -110,22 +141,28 @@ async function readBody(request: IncomingMessage): Promise<string | null> {
 
 export type CensusApi = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>
 
-/** Answers the requests made to the census or about the people present, and returns false for all the others. */
-export function createCensusApi(store: CensusStore, presence = new Presence()): CensusApi {
-  const throttles = { [CENSUS_PATH]: new Throttle(MAX_ANSWERS_PER_MINUTE), [PRESENCE_PATH]: new Throttle(MAX_CALLS_PER_MINUTE) }
+/** Answers the requests made to the census, about the people present or about the road, and returns false for all the others. */
+export function createCensusApi(store: CensusStore, presence = new Presence(), road = new RoadStore(":memory:"), feed: Feed | null = null): CensusApi {
+  const throttles = {
+    [CENSUS_PATH]: new Throttle(MAX_ANSWERS_PER_MINUTE),
+    [PRESENCE_PATH]: new Throttle(MAX_CALLS_PER_MINUTE),
+    [ROAD_PATH]: new Throttle(MAX_DRIVES_PER_MINUTE),
+    [MOMENT_PATH]: new Throttle(MAX_MOMENTS_PER_MINUTE),
+  }
+  const readers = { [CENSUS_PATH]: () => store.read(), [PRESENCE_PATH]: () => readAttendance(), [ROAD_PATH]: () => road.read(), [MOMENT_PATH]: () => ({}) }
   const readAttendance = (): Attendance => {
     const { since, tallies } = store.read()
     return { here: presence.count(), visitors: tallies.visit?.[0] ?? 0, since }
   }
   return async (request, response) => {
     const path = (request.url ?? "").split("?")[0]
-    if (path !== CENSUS_PATH && path !== PRESENCE_PATH) return false
+    if (path !== CENSUS_PATH && path !== PRESENCE_PATH && path !== ROAD_PATH && path !== MOMENT_PATH) return false
     const send = (status: number, body?: unknown) => {
       response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" })
       response.end(body === undefined ? undefined : JSON.stringify(body))
       return true
     }
-    if (request.method === "GET") return send(200, path === CENSUS_PATH ? store.read() : readAttendance())
+    if (request.method === "GET") return send(200, readers[path]())
     if (request.method !== "POST") {
       response.setHeader("allow", "GET, POST")
       return send(405, { error: "Méthode refusée." })
@@ -144,12 +181,27 @@ export function createCensusApi(store: CensusStore, presence = new Presence()): 
       if (!call) return send(400, { error: "Présence illisible." })
       if (call.place) presence.enter(call.page, call.place)
       else presence.leave(call.page)
-      return send(200, readAttendance())
+      const attendance = readAttendance()
+      if (call.place) feed?.entered(call.page, call.place, Object.values(attendance.here).reduce((sum, count) => sum + count, 0))
+      return send(200, attendance)
+    }
+    if (path === MOMENT_PATH) {
+      const moment = parseMoment(text)
+      if (!moment) return send(400, { error: "Moment inconnu." })
+      feed?.happened(moment)
+      return send(200, {})
+    }
+    if (path === ROAD_PATH) {
+      const drive = parseDrive(text)
+      if (!drive) return send(400, { error: "Trajet illisible." })
+      const isKept = road.add(drive.line, drive.place, drive.drive)
+      if (isKept) feed?.drove()
+      return send(200, { isKept })
     }
     const moves = parseMoves(text)
     if (!moves) return send(400, { error: "Réponse illisible." })
     if (store.isFull && moves.some(({ to }) => to !== null)) return send(503, { error: "Le registre est plein." })
-    store.apply(moves)
+    for (const { question, to } of store.apply(moves)) feed?.answered(question, to)
     return send(200, store.read())
   }
 }

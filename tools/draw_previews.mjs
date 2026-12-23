@@ -67,6 +67,73 @@ const SCENES = {
       await wait(1500)
     },
   },
+  "le-detour": {
+    path: "/experiences/le-detour",
+    async play(page) {
+      await wait(600)
+      const order = ["nothing", "crate", "puddle", "cards", "cat", "grave"]
+      await page.evaluate((order) => lab.order(order), order)
+      for (const [i, detour] of [0, 0, 1.5, 1.8, 2.6, 2.2].entries()) {
+        await page.waitForFunction((thing) => lab.thing === thing && ["waiting", "walking"].includes(lab.phase), order[i])
+        const { start, finish, radius } = await page.evaluate(() => ({ ...lab.ends(), radius: lab.layout().radius }))
+        await page.mouse.move(start.x, start.y)
+        await page.waitForFunction(() => lab.phase === "walking")
+        for (let k = 1; k <= 30; k++) await page.mouse.move(start.x + ((finish.x - start.x) * k) / 30, start.y - Math.sin((k / 30) * Math.PI) ** 1.5 * detour * radius)
+      }
+      await page.waitForFunction(() => lab.phase === "over")
+      await wait(1600)
+    },
+  },
+  "personne-1-resultat": {
+    path: "/experiences/personne-1-resultat",
+    async play(page) {
+      await page.waitForFunction(() => window.lab)
+      await wait(600)
+      // The left stays dark, for the title.
+      await page.evaluate(() => {
+        for (const key of ["desk", "screen", "chair", "keyboard", "mouse", "headphones", "guitar", "light", "mirror", "door", "suitcase", "coat", "key", "liightman"]) lab.lit.room.add(key)
+        document.body.classList.remove("is-dark")
+      })
+      await wait(3500)
+    },
+  },
+  "ecran-moteur": {
+    path: "/experiences/ecran-moteur",
+    async play(page) {
+      await page.waitForFunction(() => window.lab?.isReady)
+      await page.selectOption("#device", "phone")
+      await page.evaluate(() => lab.skipTo("year"))
+      await wait(200)
+      await page.waitForFunction(() => lab.isSettled)
+      await wait(800)
+    },
+  },
+  "les-echasses": {
+    path: "/experiences/les-echasses",
+    async play(page) {
+      await wait(500)
+      // The round on stilts, there and back.
+      await page.evaluate(() => {
+        lab.openRound(1)
+        for (let i = 0; i < lab.out; i++) lab.takeStep()
+        lab.stopHere()
+      })
+      await wait(500)
+    },
+  },
+  "bouchon-fantome": {
+    path: "/experiences/bouchon-fantome",
+    // A line of its own, so that the picture neither depends on the real one nor adds a car to it.
+    prepare: () => {
+      const { fetch } = window
+      window.fetch = (address, options) => (String(address).includes("/api/road") ? Promise.reject(new Error("not here")) : fetch(address, options))
+    },
+    async play(page) {
+      await page.waitForFunction(() => lab.phase === "ready")
+      await page.evaluate(() => lab.autopilot(14, 45, 0.9))
+      await wait(3200)
+    },
+  },
 }
 const TAU = Math.PI * 2
 

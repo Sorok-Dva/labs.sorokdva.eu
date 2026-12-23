@@ -1,0 +1,74 @@
+:root {
+  --ground: #e2b67b;
+  --ink: #2a1306;
+  --ink-soft: #5b3716;
+  --accent: #2a1306;
+  --accent-ink: #f8e5c4;
+}
+
+body {
+  overflow: hidden;
+}
+
+/* Out in the open, the sun erases everything. */
+.is-blind {
+  --ground: #fff7e4;
+  --ink-soft: #6b5232;
+}
+
+.stage {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.walk {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 5.5rem var(--gutter) max(2rem, env(safe-area-inset-bottom));
+  text-align: center;
+  pointer-events: none;
+}
+
+.telling {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+}
+
+.telling h2 {
+  max-width: 24ch;
+  font-size: clamp(1.7rem, 3.9vw, 3rem);
+}
+
+.telling p {
+  max-width: 46ch;
+  font-size: 1.1rem;
+}
+
+.telling p:empty {
+  display: none;
+}
+
+.walk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.walk-actions > * {
+  pointer-events: auto;
+}
+
+@media (max-width: 40rem) {
+  .walk {
+    padding-top: 7rem;
+  }
+}
