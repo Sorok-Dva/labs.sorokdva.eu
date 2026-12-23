@@ -145,7 +145,12 @@ export class Show {
     addEventListener("keydown", (event) => {
       if (!event.isTrusted || event.repeat) return
       // An open dialog is what Escape closes first.
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) return this.dismiss()
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        // One step back at a time: whatever goes on underneath is not over.
+        event.stopPropagation()
+        event.preventDefault()
+        return this.dismiss()
+      }
       if (!["Shift", "Control", "Alt", "Meta", "Tab", "Escape"].includes(event.key)) this.gesture()
     }, { capture: true, signal })
     document.addEventListener("fullscreenchange", () => this.rise(), { signal })
@@ -270,6 +275,8 @@ export class Show {
     if (at < 0) return
     if (at >= END) return this.finish()
     this.root.classList.add("is-visible")
+    // A song is playing: the lights are enough.
+    this.bells.isHushed = document.body.classList.contains("is-showing")
     for (const ring of this.awaited.filter((entry) => entry.at <= at)) {
       this.awaited.splice(this.awaited.indexOf(ring), 1)
       this.shine(ring.light, at, ring.light === this.state.light)

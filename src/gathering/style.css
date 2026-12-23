@@ -75,6 +75,12 @@
   font: 400 0.85rem/1.6 var(--mono);
 }
 
+/* During a song, the bottom of the page belongs to its words. */
+.is-showing .gathering-line {
+  top: calc(var(--bar-height) + 2.4rem);
+  bottom: auto;
+}
+
 .gathering-you {
   position: absolute;
   inset: 0 auto auto 0;
