@@ -7,6 +7,7 @@ import { Craft, DEVICE_HEIGHT, metresPerUnit, standOf } from "./craft.ts"
 import { Darkroom, nextFrame, type Shot } from "./develop.ts"
 import { Heaven } from "./heaven.ts"
 import type { Cinema, Staged } from "../film/cinema.ts"
+import type { Lab } from "../film/lab.ts"
 import type { Reel } from "../film/reel.ts"
 import { mapsReady } from "./maps.ts"
 import { blankMood, readMood, readShine } from "./moods.ts"
@@ -33,8 +34,11 @@ export interface Scene {
   rewind: number
   /** Nothing drifts, nothing shakes. */
   isQuiet: boolean
-  /** The end of the film goes the other way: the device stays where the journey left from, and the towns light up. */
-  homecoming?: { lit: number }
+  /**
+   * The end of the film goes the other way: the device stays where the journey left from, and the towns light up.
+   * Then the eye goes into its page, `dive`, and stays there, `rested` seconds after the end.
+   */
+  homecoming?: { lit: number; dive: number; rested: number }
 }
 
 /** Where a name has to be written, in pixels of the picture. */
@@ -149,6 +153,8 @@ export class World {
   private isOutsideReady = false
   private isOutsideStarted = false
   private cinema: Cinema | null = null
+  /** What the last screen shows. */
+  private lab: Lab | null = null
   /** When it became ready: should somebody have been waiting for it, it comes in softly. */
   private openedAt = 0
   private readonly isSmall: boolean
@@ -201,17 +207,29 @@ export class World {
     this.darkroom.setSize(w, h)
     this.heaven?.setSize(w, h)
     this.cinema?.setSize(w, h)
+    this.lab?.setSize(width, height, ratio)
   }
 
   /** The film is only fetched, then made, when somebody gets near the end. */
   async openCinema(): Promise<void> {
     if (this.cinema) return
-    const { Cinema } = await import("../film/cinema.ts")
+    const [{ Cinema }, { Lab }] = await Promise.all([import("../film/cinema.ts"), import("../film/lab.ts")])
     const [width, height] = [Math.round(this.width * this.ratio), Math.round(this.height * this.ratio)]
     const cinema = await Cinema.open(this.renderer, this.darkroom, this.quality, { width, height }, new THREE.Vector2(0.5, 0.5), nextFrame)
     // The page may have changed size in the meantime.
     cinema.setSize(Math.round(this.width * this.ratio), Math.round(this.height * this.ratio))
+    const { width: wide, height: high, ratio } = this
+    this.lab = await Lab.open(this.renderer, this.quality, { width: wide, height: high, ratio }, nextFrame)
+    this.lab.setSize(this.width, this.height, this.ratio)
     this.cinema = cinema
+  }
+
+  /** Before the film starts: where it will end, and how many are there. */
+  expect(device: DeviceId, inside: number): void {
+    const { craft, lab } = this
+    craft.dress(device)
+    lab?.fit(craft.format.x / craft.format.y, craft.round, device === "phone")
+    lab?.count(inside)
   }
 
   /** Whether the film can start. */
@@ -226,6 +244,14 @@ export class World {
     if (!this.cinema) return
     if (this.cinema.render(reel, time, width, height)) {
       this.relax(dt)
+      return
+    }
+    const { lab } = this
+    const { light, homecoming } = state
+    if (lab && homecoming) lab.update({ light, dive: homecoming.dive, rested: homecoming.rested, time, dt, isQuiet: state.isQuiet })
+    if (lab && homecoming?.dive === 1) {
+      this.relax(dt)
+      lab.drawWhole(this.camera)
       return
     }
     this.render(state, box, dt, this.cinema.veil(reel, time, width, height))
@@ -337,6 +363,8 @@ export class World {
     this.frame(box, eased, out, at, device, time, isQuiet ? 0 : lerp(1, shot.float, out))
 
     craft.dress(device)
+    const lab = state.homecoming && light > 0.002 ? this.lab : null
+    craft.show(lab?.glow ?? null)
     craft.update(light, lerp(lerp(0.35, 1, eased), 0.5, out), lerp(1, 0.42 * smoothstep(0.02, 0.7, shot.zoom), out), time, (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / (this.height * this.ratio))
     craft.group.scale.setScalar(DEVICE_HEIGHT)
     const lean = lerp((0.16 + Math.sin(time * 0.29) * 0.07 * sway) * lerp(1.2, 1, eased), 0.16 * shot.float + Math.sin(time * 0.29) * 0.07 * sway, out)
@@ -346,6 +374,8 @@ export class World {
       const { x, y, z } = CLIMB.read(at)
       craft.group.position.set(-x, -y, -z).divideScalar(metresPerUnit(device))
     }
+
+    if (state.homecoming?.dive) this.dive(state.homecoming.dive)
 
     const micro = out < 1 ? this.showSmall(state) : null
     const edges = { top: this.locate(0, 1, 1.05).y, bottom: this.locate(0, 1, -1.05).y, left: this.locate(-0.7, 1).x, right: this.locate(0.6, 1).x }
@@ -368,6 +398,7 @@ export class World {
     if (veil) darkroom.takeGhost(veil.shot)
     const ghost = veil ? { share: veil.share, isOver: true } : out < 1 ? { share: 1 - out, isOver: true } : sky > 0 && sky < 1 ? { share: sky, isOver: false } : null
     darkroom.render({ scene: this.stage, camera }, { ...look, exposure: lerp(mood.exposure, exposure, out) }, true, ghost)
+    if (lab && craft.page) lab.drawOn(craft.page, craft.format.x, craft.format.y, camera, state.homecoming!.dive)
     if (!micro) return { start, finish, ...edges }
     const mix = (from: Mark, to: Mark): Mark => (out < 0.5 ? { ...from, presence: from.presence * (1 - out * 2) } : { ...to, presence: to.presence * (out * 2 - 1) })
     return { start: mix(micro.start, start), finish: mix(micro.finish, finish), ...edges }
@@ -557,6 +588,32 @@ export class World {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
     this.center.set(x / width, 1 - y / height)
     camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height)
+    camera.updateMatrixWorld()
+  }
+
+  /** From where the eye is, `share` of the way to the place where the page of the device fills the picture. */
+  private dive(share: number): void {
+    const { camera, craft, aim, width, height, center } = this
+    if (!craft.page || share <= 0) return
+    craft.group.updateMatrixWorld(true)
+    const { matrixWorld } = craft.page
+    const [side, up, ahead] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+    matrixWorld.extractBasis(side, up, ahead)
+    const [wide, high] = [craft.format.x * side.length(), craft.format.y * up.length()]
+    const middle = new THREE.Vector3().setFromMatrixPosition(matrixWorld)
+    const near = Math.min(wide / camera.aspect, high) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
+    const from = camera.position.clone().sub(middle)
+    const far = from.length()
+    // It turns to face the page first, then goes straight in.
+    const turned = smoothstep(0, 0.8, share)
+    const way = from.normalize().lerp(ahead.normalize(), turned).normalize()
+    camera.position.copy(middle).addScaledVector(way, far ** (1 - share) * near ** share)
+    camera.up.set(0, 1, 0).lerp(up.normalize(), turned).normalize()
+    camera.lookAt(aim.clone().lerp(middle, smoothstep(0, 0.6, share)))
+    camera.up.set(0, 1, 0)
+    camera.near = Math.min(camera.near, near * 0.2)
+    if (camera.view) camera.setViewOffset(width, height, camera.view.offsetX * (1 - turned), camera.view.offsetY * (1 - turned), width, height)
+    center.lerp(new THREE.Vector2(0.5, 0.5), turned)
     camera.updateMatrixWorld()
   }
 

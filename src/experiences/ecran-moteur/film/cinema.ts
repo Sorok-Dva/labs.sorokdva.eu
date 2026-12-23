@@ -2,12 +2,15 @@ import type * as THREE from "three"
 import { reducedMotion } from "../../../shared/loop.ts"
 import type { Darkroom, Shot } from "../world/develop.ts"
 import type { Quality } from "../world/things/thing.ts"
+import { mapsReady } from "../world/maps.ts"
+import { Crater, Scar, Shroud } from "./aftermath.ts"
 import { Cave } from "./cave.ts"
-import { Forest, LastEvening, Survivor } from "./land.ts"
-import { FirstLight, FirstStars, Gathering } from "./light.ts"
+import { LastEvening } from "./evening.ts"
+import { Forest, Survivor } from "./land.ts"
+import { BIRTH_STAGE, FirstLight, FirstStars, Gathering } from "./light.ts"
 import type { Take } from "./optics.ts"
-import type { Chapter, Reel } from "./reel.ts"
 import { Reef } from "./reef.ts"
+import { type Chapter, type Reel, startOf } from "./reel.ts"
 import { FirstCells, Shore } from "./waters.ts"
 import { Crucible, Frost, Nursery } from "./worlds.ts"
 
@@ -24,8 +27,11 @@ const CAST: Record<Staged, Casting> = (() => {
   const firstLight = () => new FirstLight()
   const shore = (quality: Quality) => new Shore(quality)
   const plays = (from: number, to: number) => ({ take: firstLight, part: [from, to] as const })
+  const evening = (quality: Quality) => new LastEvening(quality)
+  // This one is told in seconds, from the first to the last.
+  const during = (id: Chapter, next: Chapter) => ({ take: evening, part: [startOf(id) - startOf("dinosaurs"), startOf(next) - startOf("dinosaurs")] as const })
   return {
-    hush: plays(0, 0), birth: plays(0, 1.05), nuclei: plays(1.05, 2.05), glow: plays(2.05, 3),
+    hush: plays(0, 0), birth: plays(0, BIRTH_STAGE), nuclei: plays(BIRTH_STAGE, 2.05), glow: plays(2.05, 3),
     stars: { take: (quality) => new FirstStars(quality) },
     galaxies: { take: (quality) => new Gathering(quality) },
     sun: { take: (quality) => new Nursery(quality) },
@@ -36,7 +42,10 @@ const CAST: Record<Staged, Casting> = (() => {
     ice: { take: () => new Frost() },
     cambrian: { take: (quality) => new Reef(quality) },
     land: { take: (quality) => new Forest(quality) },
-    dinosaurs: { take: (quality) => new LastEvening(quality) },
+    dinosaurs: during("dinosaurs", "flash"), flash: during("flash", "blast"), blast: during("blast", "fire"), fire: during("fire", "shroud"),
+    shroud: { take: (quality) => new Shroud(quality) },
+    crater: { take: (quality) => new Crater(quality) },
+    scar: { take: () => new Scar() },
     mammals: { take: (quality) => new Survivor(quality) },
     hands: { take: (quality) => new Cave(quality) },
   }
@@ -68,6 +77,7 @@ export class Cinema {
       take.setSize?.(size.width, size.height)
       take.update({ u: 0.5, way: 0.5, time: 0, aspect: size.width / size.height, pixels: size.height, isQuiet: true })
       take.prepare?.(renderer)
+      await mapsReady()
       await breathe()
       await darkroom.rehearseAll(take)
     }

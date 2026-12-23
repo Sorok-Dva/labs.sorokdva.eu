@@ -95,7 +95,7 @@ export class Nursery extends Canvas {
   }
 }
 
-const SPHERE = /* glsl */ `
+export const SPHERE = /* glsl */ `
 /** How far a ray goes before it meets a ball, or -1. */
 float meet(vec3 o, vec3 d, vec3 c, float r) { vec3 k = o - c; float b = dot(k, d); float h = b * b - dot(k, k) + r * r; return h < 0.0 ? -1.0 : -b - sqrt(h); }
 float starry(vec3 d) { vec3 at = d * 190.0; vec3 cell = floor(at); vec3 spot = hash33(cell); return smoothstep(0.34, 0.0, length(fract(at) - 0.25 - spot * 0.5)) * step(0.988, hash3(cell + 3.0)) * (0.4 + spot.x); }`

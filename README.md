@@ -182,15 +182,19 @@ Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex
 
 **Deux façons de le traverser** : en gardant le bouton enfoncé, ou en laissant faire (`autopilot.ts`), en plein écran quand le navigateur le permet (`fullscreen.ts`). Le mode automatique suit le même chemin et s'arrête aux mêmes endroits, le temps de lire (`readingTime`).
 
-**Le film de la fin**, du Big Bang à l'écran qu'on regarde, est dans `film/`. Il n'est chargé qu'aux abords de la fin du voyage.
+**Le film de la fin**, du Big Bang à l'écran qu'on regarde, dure deux minutes et demie. Il est dans `film/` et n'est chargé qu'aux abords de la fin du voyage.
 
 - `reel.ts` a les chapitres, leur durée, leur date et l'horloge ; `lines.ts` les phrases ; `score.ts` les sons. `npm test` vérifie que le temps ne recule jamais, que les dates sont les bonnes et que chaque phrase reste assez longtemps pour être lue.
 - `cinema.ts` dit quelle image joue quel chapitre (`CAST`) et dessine chacune une fois à l'avance, hors de vue, pour que rien n'accroche. Une image est un `Canvas` (`optics.ts`) : un décor peint point par point, et des silhouettes par-dessus (`figures.ts`).
-- Tout y est calculé, sans photo : les terres de la jeune Terre n'appartiennent à aucune carte, et les animaux sont des silhouettes d'après les fossiles. Les deux derniers chapitres reprennent la Terre, Paris et la rue du voyage, dans l'autre sens (`homeward.ts`).
+- Presque tout y est calculé : les terres de la jeune Terre n'appartiennent à aucune carte, et les animaux sont des silhouettes d'après les fossiles. Seules exceptions, les côtes d'il y a 66 millions d'années et le Yucatán d'aujourd'hui, crédités plus bas.
+- `bang.ts` est le Big Bang vu de l'intérieur. `evening.ts` est l'impact de l'astéroïde vécu depuis le sol, en une seule prise, à 1 200 km environ : les délais du son, du séisme et du souffle viennent de l'[Earth Impact Effects Program](https://impact.ese.ic.ac.uk/). `aftermath.ts` montre ensuite la planète, le cratère et ce qu'il en reste.
+- Les deux derniers chapitres reprennent la Terre, Paris et la rue du voyage, dans l'autre sens (`homeward.ts`). L'écran qui s'allume montre la page d'accueil des Labs, vivante (`lab.ts`) : le vrai meuble de `src/hub`, et ses textes recopiés aux tailles de `hub.css`. Si la page d'accueil change, il faut y repasser.
 
 Images et relevés, réduits et hébergés ici :
 
 - [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) et [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) (NASA Earth Observatory), [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) et [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (NASA's Scientific Visualization Studio, d'après ESA/Gaia/DPAC), le relief de [NOAA NCEI](https://www.ncei.noaa.gov) (exagéré dix fois environ) et le contour de [Natural Earth](https://www.naturalearthdata.com), dans le domaine public.
+- Le Yucatán vu de haut : Blue Marble, relief et fonds marins, par [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), dans le domaine public.
+- Les côtes d'il y a 66 millions d'années : modèle de plaques de [Müller et al. 2019](https://doi.org/10.5281/zenodo.11601026) (EarthByte, université de Sydney), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), calculées avec GPlates, simplifiées, le Yucatán et le golfe remis sous l'eau.
 - Mercure, Vénus, Mars, Jupiter, Saturne et ses anneaux, Neptune, les nuages et l'Europe vue de haut : [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recadrés, réduits et recolorés.
 
 Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les galaxies et la toile cosmique sont calculés : ils ressemblent aux vrais, ce ne sont pas des photos. Sans WebGL, l'expérience retombe sur un dessin en 2D, film compris.

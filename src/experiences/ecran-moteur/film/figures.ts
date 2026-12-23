@@ -41,6 +41,8 @@ export interface Light {
   haze: string
   /** How fast they do. */
   thick: number
+  /** Changes `c` after that, knowing `d`, the way it is seen, and `far`, from how far: for what comes in between. */
+  between?: string
 }
 
 interface Skin {
@@ -48,7 +50,9 @@ interface Skin {
   edge: string
   /** Moves `p`, before anything else. */
   move?: string
-  /** What `move` needs to know. */
+  /** Moves `at`, the place in the scene, knowing `m`, where the thing stands. */
+  after?: string
+  /** What both need to know. */
   knows?: string
   /** Changes `c`, the colour, knowing `vL`, the place on the thing. */
   paint?: string
@@ -58,7 +62,7 @@ interface Skin {
 }
 
 /** Figures stand against the light: dark, with a bright line where it goes round them. */
-export function createSkin({ star, time, haze, thick }: Light, { color, edge, move = "", knows = "", paint = "", uniforms = {}, isMirrored = false }: Skin): THREE.ShaderMaterial {
+export function createSkin({ star, time, haze, thick, between = "" }: Light, { color, edge, move = "", after = "", knows = "", paint = "", uniforms = {}, isMirrored = false }: Skin): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { star, time, skin: { value: new THREE.Color(color) }, edge: { value: new THREE.Color(edge) }, thick: { value: thick }, ...uniforms },
@@ -69,7 +73,7 @@ export function createSkin({ star, time, haze, thick }: Light, { color, edge, mo
           m = m * instanceMatrix; own = float(gl_InstanceID);
         #endif
         vOwn = own; ${move}
-        vec4 at = m * vec4(p, 1.0); vN = mat3(m) * n; vL = position;
+        vec4 at = m * vec4(p, 1.0); vN = mat3(m) * n; vL = position; ${after}
         ${isMirrored ? "at.y = -at.y; vN.y = -vN.y; at.x += sin(at.y * 9.0 + time * 1.3 + at.z) * 0.05 * smoothstep(0.0, 2.0, -at.y) + sin(at.y * 23.0 - time * 2.1) * 0.014;" : ""}
         vP = at.xyz; gl_Position = projectionMatrix * viewMatrix * at;
       }`,
@@ -80,7 +84,7 @@ export function createSkin({ star, time, haze, thick }: Light, { color, edge, mo
         float rim = pow(1.0 - max(0.0, dot(n, -d)), 2.6); float back = 0.5 + 0.5 * dot(n, star);
         vec3 c = skin * (0.16 + max(0.0, dot(n, star)) + 0.30 * max(0.0, n.y)) + edge * rim * back * back;
         ${paint}
-        c = mix(haze(${isMirrored ? "vec3(d.x, abs(d.y), d.z)" : "d"}), c, exp(-far * thick));
+        c = mix(haze(${isMirrored ? "vec3(d.x, abs(d.y), d.z)" : "d"}), c, exp(-far * thick)); ${between}
         ${isMirrored ? "c = mix(c * 0.5, c, 0.5) * 0.9 * (0.08 + 0.92 * pow(1.0 - min(1.0, abs(d.y)), 5.0)) + vec3(0.006, 0.012, 0.009);" : ""}
         gl_FragColor = vec4(c, 1.0);
       }`,
@@ -267,6 +271,15 @@ export function createLongNeck(): { body: THREE.BufferGeometry; leg: THREE.Buffe
   ], 120, 20)
   const leg = limb([[0, 0.12, 0, 0.115, 0.150], [0, -0.14, 0, 0.115, 0.140], [0, -0.46, 0.012, 0.074, 0.082], [0, -0.78, 0, 0.068, 0.070], [0, -0.90, -0.012, 0.086, 0.092], [0, -0.955, -0.014, 0.088, 0.096], [0, -0.96, -0.014, 0.010]], 26, 12)
   return { body, leg }
+}
+
+/** Somebody far away, with its wings open, going towards -z. One unit across. */
+export function createBird(): THREE.BufferGeometry {
+  const corners = [[0, 0, -0.16], [0.03, 0, 0.10], [-0.03, 0, 0.10]]
+  for (const side of [-1, 1]) corners.push([0, 0, -0.08], [side * 0.24, 0, -0.10], [0, 0, 0.05], [side * 0.24, 0, -0.10], [side * 0.5, 0, 0.06], [0, 0, 0.05])
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(corners.flat()), 3))
+  geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(corners.flatMap(() => [0, 1, 0])), 3))
+  return geometry
 }
 
 /** Small enough to have hidden from everything. One unit long without its tail, going towards -z. */

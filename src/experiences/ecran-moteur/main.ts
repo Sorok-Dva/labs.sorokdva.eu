@@ -54,16 +54,16 @@ mountChrome({
       "The scenery is the one of today, and does not grow old on the way. Past a million years, the calculation takes into account the growth of space and the speed of light, which nothing exceeds. The end is no longer a trip: light takes time to arrive, so looking very far is looking a very long time ago.",
     ),
     t(
-      "Le film de la fin est dessiné lui aussi : personne n’était là pour prendre des photos. Les dates viennent des mesures actuelles, et chaque « sans doute » est là où les scientifiques hésitent encore.",
-      "The film at the end is drawn too: nobody was there to take pictures. Its dates come from current measurements, and each “probably” is where scientists still hesitate.",
+      "Le film de la fin est dessiné lui aussi : personne n’était là pour prendre des photos. Les dates viennent des mesures actuelles, et chaque « sans doute » est là où les scientifiques hésitent encore. L’astéroïde est vécu à 1 200 kilomètres environ de l’impact, avec les délais calculés pour cette distance. Le mur de feu est une mise en scène : jusqu’où tout a brûlé reste débattu.",
+      "The film at the end is drawn too: nobody was there to take pictures. Its dates come from current measurements, and each “probably” is where scientists still hesitate. The asteroid is lived about 1,200 kilometres away from the impact, with the delays calculated for that distance. The wall of fire is staged: how far everything burned is still debated.",
     ),
     t(
       "Quant à cette page, elle est presque noire. L’écran que vous regardez pousse donc à peine : pour partir, il faudra l’allumer davantage.",
       "As for this page, it is nearly black. The screen you are looking at is therefore hardly pushing at all: to take off, you will have to light it up more than that.",
     ),
     t(
-      "Images de la Terre, de la Lune et du ciel : NASA, NOAA et ESA/Gaia. Planètes et nuages : Solar System Scope (solarsystemscope.com), CC BY 4.0, d’après la NASA. Le reste est calculé.",
-      "Pictures of the Earth, the Moon and the sky: NASA, NOAA and ESA/Gaia. Planets and clouds: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA data. All the rest is calculated.",
+      "Images de la Terre, de la Lune et du ciel : NASA, NOAA et ESA/Gaia. Planètes et nuages : Solar System Scope (solarsystemscope.com), CC BY 4.0, d’après la NASA. Côtes d’il y a 66 millions d’années : EarthByte, Müller et al. 2019, CC BY 4.0, simplifiées. Le reste est calculé.",
+      "Pictures of the Earth, the Moon and the sky: NASA, NOAA and ESA/Gaia. Planets and clouds: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA data. Shorelines of 66 million years ago: EarthByte, Müller et al. 2019, CC BY 4.0, simplified. All the rest is calculated.",
     ),
   ],
 })
@@ -96,7 +96,7 @@ const INK = "#ffffff"
 const GROUND = "#000000"
 
 /** What the whole way takes at the most when nobody touches anything. */
-const MINUTES = 8
+const MINUTES = 9
 
 /** Only pressed for a moment: the button then stays down by itself. */
 const TAP = 260
@@ -140,6 +140,8 @@ let rewind: Rewind | null = null
 let lastStop: Stop | Pause | null = null
 /** The film that follows, and what plays it: loaded near the end only. */
 let film: Film | null = null
+/** How many are in the drawer of this page, when the film starts. */
+let inside = 1
 let projector: typeof import("./film/film.ts") | null = null
 let isProjectorBroken = false
 /** The film has been asked for, and the lights are going down. */
@@ -532,10 +534,15 @@ function raiseCurtain(dt: number): void {
   if (!projector || (world && !world.hasCinema)) return
   film?.close()
   film = new projector.Film()
+  inside = countInside()
+  world?.expect(device, inside)
   isAwaited = false
   // The first pictures are black.
   curtain = 1
 }
+
+/** How many are in this drawer, if the page knows. Whoever is watching is one of them. */
+const countInside = (): number => 1 + Number(/\d+/.exec((document.querySelector(".bar-title p")?.textContent ?? "").replace(/\s/g, ""))?.[0] ?? 0)
 
 function tellEnd(): void {
   if (!projector) return
@@ -580,6 +587,7 @@ function arrange(): void {
   auto.hidden = phase === "end" ? !isScreenFull() : isDriving && isLast
   byId("actions").hidden = !isDriving && phase !== "end"
   engineSwitch.hidden = !isDriving || !!rewind
+  byId("enter").hidden = phase !== "end"
   share.hidden = !lastStop
   again.hidden = !lastStop || (lastStop === "year" && phase !== "end")
   watch.textContent = phase === "end" ? t("Revoir le film", "Watch the film again") : t("Voir la suite, jusqu’à vous", "See what came next, up to you")
@@ -849,9 +857,12 @@ function render(dt: number, time: number): void {
     const home = film.wayHome(reducedMotion)
     sight *= home.sight
     for (const mark of [startMark, finishMark]) mark.style.opacity = "0"
-    if (world) world.screen(film.reel, film.time, { ...currentScene(time), ...streetAt(home), time: film.time }, wideBox(), dt)
-    else if (context) projector?.paintFlat(context, film.reel, canvas.width, canvas.height, device)
+    // For a moment there is nothing on the page but that page.
+    engine.classList.toggle("is-through", home.dive > 0.3 && !film.isOver)
+    if (world) world.screen(film.reel, film.time, { ...currentScene(time), ...streetAt(home, film.rested), time: film.time }, wideBox(), dt)
+    else if (context) projector?.paintFlat(context, film, canvas.width, canvas.height, device, inside)
   } else if (world) {
+    engine.classList.remove("is-through")
     placeMarks(world.render(currentScene(time), box, dt), dt)
   } else if (context) renderFlat(context, box, dt, time)
   const seen = String(Math.round(sight * 1000) / 1000)
@@ -865,7 +876,7 @@ function wideBox(): Box {
   return width < 760 ? { x: width * 0.06, y: height * 0.2, width: width * 0.94, height: height * 0.72 } : { x: width * 0.16, y: 0, width: width * 0.84, height }
 }
 /** The street of the journey, as the film gets back to it. */
-const streetAt = ({ distance, lit, light }: ReturnType<Film["wayHome"]>) => ({ distance, light, launch: 1, haste: 0, rewind: 0, goal: "web" as const, homecoming: { lit } })
+const streetAt = ({ distance, lit, light, dive }: ReturnType<Film["wayHome"]>, rested: number) => ({ distance, light, launch: 1, haste: 0, rewind: 0, goal: "web" as const, homecoming: { lit, dive, rested } })
 
 /** The same journey for browsers without 3D. */
 function renderFlat(context: CanvasRenderingContext2D, box: Box, dt: number, time: number): void {
@@ -891,7 +902,7 @@ const AS_FAR_AS: Record<(typeof PLACES_TO_STOP)[number], string> = {
 }
 
 /** What is shown to the others, from the top to the bottom, by those who have seen it all. */
-const LAYERS = [["galaxies", 0.92], ["cells", 0.6], ["cambrian", 0.42], ["dinosaurs", 0.54]] as const
+const LAYERS = [["birth", 0.24], ["cells", 0.6], ["cambrian", 0.42], ["dinosaurs", 0.54]] as const
 
 offerShare(share, ({ compare }) => {
   if (!isUnderway) return null
@@ -903,7 +914,7 @@ offerShare(share, ({ compare }) => {
   const span = tidy(formatClock(elapsed))
   const hasAll = hasSeenItAll && stop === "beginning"
   const title = hasAll
-    ? t("Du Big Bang à mon écran, en 110 secondes.", "From the Big Bang to my screen, in 110 seconds.")
+    ? t("Du Big Bang à mon écran, en deux minutes et demie.", "From the Big Bang to my screen, in two and a half minutes.")
     : stop === "beginning"
       ? t(`Un milliard d’années-lumière avec la lumière de ${mine.replace(/^mon grand écran/, "mon écran")}, puis du regard jusqu’au commencement.`, `A billion light-years on the light of ${mine}, then by eye all the way to the beginning.`)
     : t(`En ${span}, la lumière de ${mine.replace(/^mon grand écran/, "mon écran")} l’emmène ${place}.`, `In ${span}, the light of ${mine} takes it ${place}.`)
@@ -1035,6 +1046,9 @@ if (import.meta.env.DEV) {
     if (!projector) return
     film ??= new projector.Film()
     film.reel.at = film.time = at
+    film.rested = Math.max(0, at - projector.RUNNING_TIME)
+    inside = countInside()
+    world?.expect(device, inside)
     isPaused = true
     arrange()
   }

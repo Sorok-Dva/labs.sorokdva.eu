@@ -23,16 +23,22 @@ export const LINES: Record<Chapter, readonly Line[]> = {
   cambrian: [[0.5, t("La mer se remplit d’animaux. Certains ont déjà des yeux.", "The sea fills with animals. Some already have eyes.")]],
   land: [[0.4, t("Les premières forêts.", "The first forests.")], [2.5, t("Et quelqu’un sort de l’eau.", "And somebody comes out of the water.")]],
   dinosaurs: [[0.4, t("Les dinosaures vivent ici depuis plus de 160 millions d’années.", "Dinosaurs have been here for over 160 million years.")], [3.9, t("Jusqu’à ce jour-là.", "Until that day.")]],
-  mammals: [[0.4, t("Des bêtes minuscules ont survécu. Vous descendez de l’une d’elles.", "A few tiny creatures made it through. You descend from one of them.")]],
+  flash: [[0.9, t("Un éclair, sans un bruit. Le son est encore loin.", "A flash, without a sound. The sound is still far away.")], [4.4, t("La terre tremble la première.", "The ground shakes first.")]],
+  blast: [[0.3, t("Une heure plus tard, le souffle arrive.", "An hour later, the blast arrives.")], [2.9, ""]],
+  fire: [[0.5, t("Puis le feu. Il brûle sans doute à plus de mille kilomètres à la ronde.", "Then the fire. It probably burns for more than a thousand kilometres around.")]],
+  shroud: [[0.5, t("Les débris retombent sur toute la planète. La nuit tombe en plein midi.", "The debris falls back over the whole planet. Night comes at noon.")]],
+  crater: [[0.5, t("Il reste un trou de près de 200 kilomètres. La mer s’y engouffre.", "What is left is a hole nearly 200 kilometres wide. The sea pours in.")]],
+  scar: [[0.7, t("Il est toujours là, enfoui sous le Yucatán.", "It is still there, buried under Yucatán.")]],
+  mammals: [[1.2, t("Des bêtes minuscules ont survécu. Vous descendez de l’une d’elles.", "A few tiny creatures made it through. You descend from one of them.")]],
   hands: [[0.4, t("On apprend à faire du feu.", "Somebody learns to make fire.")], [2.5, t("Quelqu’un pose sa main sur la pierre, et souffle de la couleur autour.", "Somebody puts a hand on the rock, and blows colour around it.")]],
   cities: [[0.4, t("Puis, en un siècle et demi à peine, la nuit s’allume.", "Then, in barely a century and a half, the night lights up.")]],
-  home: [[1.4, t("Une ville parmi d’autres.", "One town among others.")], [5.5, t("Une rue, la nuit.", "A street, at night.")], [8.4, t("Un écran s’allume. Le vôtre.", "A screen lights up. Yours.")]],
+  home: [[1.4, t("Une ville parmi d’autres.", "One town among others.")], [5.5, t("Une rue, la nuit.", "A street, at night.")], [8.4, t("Un écran s’allume. Le vôtre.", "A screen lights up. Yours.")], [10.6, ""]],
 }
 
 /** Once the screen is on. */
 export const LAST_WORDS = {
   headline: t("Il a fallu tout cela pour que quelqu’un lise cette phrase.", "It took all of this for somebody to read this sentence."),
-  first: t("13,8 milliards d’années, en moins de deux minutes.", "13.8 billion years, in under two minutes."),
+  first: t("13,8 milliards d’années, en deux minutes et demie.", "13.8 billion years, in two and a half minutes."),
 }
 
 export interface Caption {
@@ -44,11 +50,21 @@ export interface Caption {
   presence: number
 }
 
+/** On the longest evening of all, time is counted from the light. From which second of the chapter, then what is said. */
+const AFTERWARDS: Partial<Record<Chapter, readonly Line[]>> = {
+  flash: [[0.2, t("à l’instant de l’impact", "at the moment of impact")], [3.9, t("environ 4 minutes après l’impact", "about 4 minutes after the impact")]],
+  blast: [[0, t("environ une heure après l’impact", "about an hour after the impact")]],
+  fire: [[0, t("dans les heures qui suivent", "in the hours that follow")]],
+  shroud: [[0, t("quelques heures après l’impact", "a few hours after the impact")]],
+  crater: [[0, t("le même jour", "the same day")]],
+}
+
 export function writeStamp(reel: Reel): Pick<Caption, "clock" | "since"> {
-  const { chapter, stamp: { years, isAgo } } = reel
+  const { chapter, seconds, stamp: { years, isAgo } } = reel
   if (chapter === "hush") return { clock: "", since: "" }
   if (chapter === "home") return { clock: t("Maintenant", "Now"), since: "" }
-  if (isAgo) return { clock: t(`Il y a ${formatSpan(years * YEAR)}`, `${formatSpan(years * YEAR)} ago`), since: "" }
+  if (chapter === "scar") return { clock: t("Aujourd’hui", "Today"), since: "" }
+  if (isAgo) return { clock: t(`Il y a ${formatSpan(years * YEAR)}`, `${formatSpan(years * YEAR)} ago`), since: AFTERWARDS[chapter]?.findLast(([from]) => seconds >= from)?.[1] ?? "" }
   return { clock: formatAge(years * YEAR), since: t("après le commencement", "after the beginning") }
 }
 

@@ -2,13 +2,13 @@ import * as THREE from "three"
 import { lerp, smoothstep, TAU } from "../../../shared/math.ts"
 import { createRandom } from "../../../shared/random.ts"
 import type { Quality } from "../world/things/thing.ts"
-import { createFern, createLongNeck, createPalm, createSkin, createSpire, createSurvivor, createWader, type Light, limb, stride } from "./figures.ts"
+import { createFern, createPalm, createSkin, createSpire, createSurvivor, createWader, type Light, limb, stride } from "./figures.ts"
 import { Canvas, type Cue, path, vec } from "./optics.ts"
 
-const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0)
+export const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0)
 
 /** Things that stand there, and what the water shows of them. */
-class Grove extends Canvas {
+export class Grove extends Canvas {
   protected plant(geometry: THREE.BufferGeometry, skin: THREE.Material, places: THREE.Matrix4[], mirror?: THREE.Material): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, skin, places.length)
     places.forEach((place, i) => mesh.setMatrixAt(i, place))
@@ -24,7 +24,7 @@ class Grove extends Canvas {
   }
 }
 
-const stand = (x: number, y: number, z: number, size: number, turn = 0, lean = 0): THREE.Matrix4 => new THREE.Matrix4().compose(vec(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, lean * 0.7)), vec(size, size, size))
+export const stand = (x: number, y: number, z: number, size: number, turn = 0, lean = 0): THREE.Matrix4 => new THREE.Matrix4().compose(vec(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, lean * 0.7)), vec(size, size, size))
 
 /** Height of the ground, at a distance from the edge of the water. */
 const bankAt = (shore: number): number => (shore < 0 ? shore * 0.16 : smoothstep(-1.2, 2.6, shore) * 0.42 - smoothstep(-1.2, 2.6, 0) * 0.42)
@@ -138,107 +138,6 @@ export class Forest extends Grove {
       this.legs.setMatrixAt(i, place.premultiply(base))
     })
     this.wader.instanceMatrix.needsUpdate = this.legs.instanceMatrix.needsUpdate = true
-  }
-}
-
-/** The last evening. `fall` is the way of what comes from the sky, `dust` what it leaves in the air. */
-const EVENING = /* glsl */ `
-uniform float dust; uniform float glow; uniform vec3 fallen;
-vec3 haze(vec3 d) {
-  vec3 s = normalize(vec3(0.20, 0.070, -1.0)); float near = max(0.0, dot(d, s)); float up = max(0.0, d.y);
-  vec3 c = mix(vec3(0.86, 0.34, 0.12), vec3(0.20, 0.085, 0.15), smoothstep(0.0, 0.30, up)); c = mix(c, vec3(0.028, 0.030, 0.085), smoothstep(0.22, 0.85, up)); c = mix(c * 0.62, c, 0.25 + 0.75 * pow(near, 3.0)); c += vec3(1.0, 0.50, 0.16) * pow(near, 16.0) * 0.55;
-  // Behind the horizon, slowly: nobody there has the time to hear it.
-  float away = length((d - fallen) * vec3(1.0, 1.5, 1.0)); c += vec3(1.0, 0.60, 0.26) * glow * (0.10 / (0.03 + away * away * 1.6)) * 0.42;
-  vec3 veil = mix(vec3(0.17, 0.052, 0.022), vec3(0.020, 0.012, 0.012), smoothstep(0.0, 0.5, up)); float front = smoothstep(dust * 1.7, dust * 1.7 - 0.55, up + 0.30 * length(d.xz - fallen.xz)); return mix(c, veil, front * dust * 0.96);
-}`
-const PLAIN = /* glsl */ `
-uniform vec3 star; uniform float fall; uniform vec3 fromSky;
-${EVENING}
-float ridge(float a, float k, float high) { return high * (0.45 + 0.75 * fbm3(vec3(a * k, k, 1.0))) + 0.006 * noise(vec3(a * 90.0, k, 2.0)) + 0.010 * pow(noise(vec3(a * 210.0, k, 4.0)), 3.0); }
-void main() {
-  vec3 d = ray(); vec3 color = haze(d); float turn = atan(d.x, -d.z); float a = acos(clamp(dot(d, star), -1.0, 1.0));
-  if (d.y > -0.02) {
-    vec2 q = d.xz / (d.y + 0.16) * vec2(0.8, 2.6); float n = fbm(vec3(q * 0.8 + vec2(time * 0.01, 0.0), 2.0)); float band = smoothstep(0.46, 0.78, n) * smoothstep(0.02, 0.12, d.y) * smoothstep(0.75, 0.25, d.y); color = mix(color, color * 0.55 + vec3(1.0, 0.36, 0.12) * (0.10 + 0.55 * pow(max(0.0, dot(d, star)), 5.0)) * (1.0 - dust), band * 0.75);
-    color += vec3(1.0, 0.62, 0.24) * smoothstep(0.086, 0.083, a) * 1.35 * (1.0 - dust); color += vec3(0.8, 0.86, 1.0) * step(0.993, hash3(floor(d * 170.0))) * smoothstep(0.35, 0.8, d.y) * 0.35 * (1.0 - dust);
-    // It crosses the whole sky in a breath, and leaves a line of fire.
-    if (fall > 0.0) {
-      vec3 head = normalize(mix(fromSky, fallen, fall)); vec3 axis = normalize(cross(fromSky, fallen)); vec3 way = cross(axis, head); vec3 to = d - head; float along = atan(dot(d, way), dot(d, head)); float side = abs(dot(d, axis));
-      float tail = smoothstep(0.0, -0.012, along) * smoothstep(-0.95, -0.02, along); float isUp = 1.0 - smoothstep(0.96, 1.0, fall);
-      color += vec3(1.0, 0.80, 0.52) * (exp(-pow(side / (0.0032 + 0.012 * -min(0.0, along)), 2.0)) * tail * tail * 1.6 * (1.0 - glow * 0.75) + isUp * (exp(-dot(to, to) * 9000.0) * 9.0 + 0.0016 / (0.0012 + dot(to, to)) * 0.55));
-    }
-    for (int i = 0; i < 3; i++) { float k = 3.0 + float(i) * 2.3; float top = ridge(turn + float(i) * 3.0, k, 0.075 - float(i) * 0.021); float land = smoothstep(top + pixel, top - pixel, d.y); vec3 far = haze(vec3(d.x, 0.015, d.z)); color = mix(color, mix(vec3(0.030, 0.012, 0.016), far, 0.52 - float(i) * 0.20), land); }
-  }
-  if (d.y < 0.0) {
-    float t = -eye.y / d.y; vec3 p = eye + d * t; vec3 low = haze(normalize(vec3(d.x, 0.01, d.z))); float grass = fbm(vec3(p.xz * vec2(2.6, 1.2), 1.0));
-    // A river, that keeps the last of the light.
-    float river = smoothstep(0.55, 0.30, abs(p.z + 11.5 + sin(p.x * 0.35) * 1.5) / 2.1 + (grass - 0.5) * 0.4); vec3 soil = vec3(0.034, 0.017, 0.013) * (0.4 + grass * 1.2) + low * 0.035;
-    vec3 r = vec3(d.x, -d.y + (noise(vec3(p.xz * vec2(2.0, 14.0), time * 0.4)) - 0.5) * 0.03, d.z); vec3 water = haze(normalize(r)) * 0.80 + vec3(1.0, 0.55, 0.20) * smoothstep(0.15, 0.02, abs(turn - atan(star.x, -star.z))) * 0.5 * (1.0 - dust);
-    color = mix(mix(soil, water, river), low * 0.75, 1.0 - exp(-t * 0.018));
-  }
-  gl_FragColor = vec4(color, 1.0);
-}`
-
-/** Where they are, how large, where they are in their step, and how far they turn their necks. */
-const HERD = [[-1.9, -9.6, 1.18, 0, 1], [1.55, -8.0, 1.0, 0.37, 0.8], [4.4, -12.6, 1.22, 0.7, 0.9], [0.15, -8.9, 0.50, 0.15, 1.2]] as const
-
-export class LastEvening extends Grove {
-  private readonly own: { fall: { value: number }; dust: { value: number }; glow: { value: number } }
-  private readonly alert = { value: 0 }
-  private readonly fallen: THREE.Vector3
-  private readonly bodies: THREE.InstancedMesh
-  private readonly legs: THREE.InstancedMesh
-
-  constructor({ detail }: Quality) {
-    const star = { value: vec(0.20, 0.070, -1).normalize() }
-    const own = { fall: { value: 0 }, dust: { value: 0 }, glow: { value: 0 } }
-    const fallen = { value: vec(-0.34, 0.0, -1).normalize() }
-    super(PLAIN, { star, ...own, fallen, fromSky: { value: vec(0.62, 0.80, -0.75).normalize() } })
-    this.own = own
-    this.fallen = fallen.value
-    const light: Light = { star, time: this.sight.time, haze: EVENING, thick: 0.0095 }
-    const uniforms = { dust: own.dust, glow: own.glow, fallen, alert: this.alert }
-    const random = createRandom(66)
-    const swaying = "p.x += sin(time * 0.6 + own * 2.1) * 0.014 * p.y * p.y;"
-    const leaves = createSkin(light, { color: "#170d0c", edge: "#8a3a1a", move: swaying, uniforms })
-    const spires = Array.from({ length: detail < 1 ? 12 : 22 }, (_, i) => {
-      const near = i < 3
-      return near ? stand([-6.4, 6.2, 7.6][i], -0.05, [-7.5, -6.6, -9.4][i], 5 + random() * 2, random() * TAU) : stand((random() - 0.5) * 38 + 2, -0.05, -15 - random() * 14, 3.6 + random() * 3, random() * TAU)
-    })
-    this.plant(createSpire(random, detail), leaves, spires)
-    this.plant(createPalm(random, detail), leaves, Array.from({ length: detail < 1 ? 6 : 12 }, (_, i) => stand(i < 2 ? [-7.6, 5.0][i] : (random() - 0.5) * 34, -0.05, i < 2 ? -9 : -13.8 - random() * 12, 2.2 + random() * 1.5, random() * TAU)))
-    this.plant(createFern(random, detail), leaves, Array.from({ length: detail < 1 ? 16 : 34 }, (_, i) => stand((i % 2 ? 1 : -1) * (0.9 + random() * 4.4), -0.05, -2.4 - random() * 4.2, 0.7 + random() * 0.7, random() * TAU)))
-    const { body, leg } = createLongNeck()
-    const hide = "c *= 0.8 + 0.35 * noise(vL * vec3(18.0, 18.0, 12.0));"
-    // The neck goes up, and turns towards the light.
-    const move = "float nape = smoothstep(-0.55, -2.2, p.z); float tail = smoothstep(0.7, 2.7, p.z); p.x += sin(time * 0.55 + own * 1.7) * 0.10 * nape * (1.0 - alert) - alert * nape * nape * 0.55; p.y += (sin(time * 0.8 + own * 2.0) * 0.035 + alert * 0.16) * nape; p.x += sin(time * 0.9 + own - p.z) * 0.20 * tail; p.y += sin(time * 1.1 + own) * 0.05 * tail;"
-    this.bodies = this.plant(body, createSkin(light, { color: "#1d1210", edge: "#ff8a3c", move, knows: "uniform float alert;", paint: hide, uniforms }), HERD.map(() => NOTHING))
-    this.legs = this.plant(leg, createSkin(light, { color: "#1a100e", edge: "#ff8a3c", paint: hide, uniforms }), Array.from({ length: HERD.length * 4 }, () => NOTHING))
-  }
-
-  override update(cue: Cue): void {
-    const { u, way, aspect } = cue
-    const isTall = aspect < 1
-    this.look(cue, path(vec(-0.5, 1.15, 0.6), vec(0.2, 1.25, -0.2), way), vec(isTall ? 1.0 : 0.7, isTall ? 2.35 : 2.15, -10), 42, 58)
-    const { fall, dust, glow } = this.own
-    this.fallen.set(isTall ? -0.10 : -0.34, 0, -1).normalize()
-    fall.value = smoothstep(0.36, 0.60, u) ** 1.25
-    glow.value = smoothstep(0.585, 0.76, u) * (1 - smoothstep(0.80, 1, u) * 0.55)
-    dust.value = smoothstep(0.70, 1.02, u)
-    this.alert.value = smoothstep(0.42, 0.56, u)
-    // They walk, then stop to look.
-    const gone = u < 0.44 ? u : 0.44 + (1 - Math.exp(-(u - 0.44) * 14)) / 14
-    HERD.forEach(([x, z, size, late], i) => {
-      const at = x * (isTall ? 0.55 : 1) + gone * 2.7 * (0.8 + size * 0.2) - 0.6
-      const step = (gone * 2.7) / (size * 0.62) + late
-      const base = new THREE.Matrix4().compose(vec(at, Math.abs(Math.sin(step * TAU)) * 0.012 * size - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2 - 0.18 + i * 0.09, Math.sin(step * Math.PI * 2) * 0.012)), vec(size, size, size))
-      this.bodies.setMatrixAt(i, base)
-      ;([[1, -0.36, 0], [-1, -0.36, 0.5], [1, 0.48, 0.72], [-1, 0.48, 0.22]] as const).forEach(([side, back, lag], k) => {
-        const { hip, knee } = stride(step + lag)
-        const place = new THREE.Matrix4().compose(vec(side * 0.17, 0.965 + knee * 0.045, back), new THREE.Quaternion().setFromEuler(new THREE.Euler(-hip * 0.27, 0, 0)), vec(1, 1, 1))
-        this.legs.setMatrixAt(i * 4 + k, place.premultiply(base))
-      })
-    })
-    this.bodies.instanceMatrix.needsUpdate = this.legs.instanceMatrix.needsUpdate = true
   }
 }
 
