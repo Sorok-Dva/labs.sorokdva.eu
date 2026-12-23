@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="The stilts, find your way home blind">Les échasses, rentrez au nid à l’aveugle</title>
+    <meta name="description" content="Vous êtes une fourmi du désert. Allez chercher une miette, puis retrouvez le nid sans rien voir." data-en="You are a desert ant. Go and fetch a crumb, then find the nest again without seeing anything." />
+    <meta property="og:title" content="Les échasses" data-en="The stilts" />
+    <meta property="og:description" content="Vous êtes une fourmi du désert. Retrouvez votre nid à l’aveugle, sur vos propres pattes. Enfin, normalement." data-en="You are a desert ant. Find your nest blind, on your own legs. Normally." />
+    <meta name="theme-color" content="#e2b67b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/les-echasses/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <main class="walk">
+      <div class="telling">
+        <h2 id="line" aria-live="polite"></h2>
+        <p id="detail" aria-live="polite"></p>
+        <p class="crowd" id="crowd"></p>
+      </div>
+      <div class="walk-actions">
+        <button type="button" class="button" id="main"></button>
+        <button type="button" class="button is-quiet" id="share" hidden data-en="Share">Partager</button>
+      </div>
+    </main>
+  </body>
+</html>

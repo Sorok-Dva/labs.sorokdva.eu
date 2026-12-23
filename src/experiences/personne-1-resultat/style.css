@@ -1,0 +1,141 @@
+@import "./page.css";
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.word {
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.word button {
+  opacity: 0.94;
+}
+
+.word.is-behind {
+  visibility: hidden;
+}
+
+.is-travelling #words {
+  transition-duration: 0.15s;
+}
+
+.whereabouts {
+  max-width: calc(50vw - 10rem);
+}
+
+/* On a phone, the last step is enough: "Sortir" takes the others back one by one. */
+@media (max-width: 44rem) {
+  .whereabouts {
+    max-width: calc(100vw - 2 * var(--gutter));
+  }
+
+  .trail-steps > :not(strong),
+  .trail-steps > ::before {
+    display: none;
+  }
+
+  /* Daylight comes in behind these words in some places. */
+  .bar,
+  .trail {
+    text-shadow: 0 0 0.25rem #000, 0 0 0.7rem #000;
+  }
+
+  .is-white .bar,
+  .is-white .trail {
+    text-shadow: 0 0 0.25rem #fff, 0 0 0.7rem #fff;
+  }
+}
+
+.trail-steps button:hover {
+  color: var(--ink);
+}
+
+/* Too much light instead of none. */
+.is-white {
+  --ink: #17171a;
+  --ink-soft: #56565c;
+  --accent: #17171a;
+  --accent-ink: #fff;
+}
+
+.is-white .voice,
+.is-white .voice.is-memory {
+  color: #17171a;
+  text-shadow: 0 0 1rem #fff, 0 0 0.3rem #fff;
+}
+
+.is-white .hunt {
+  color: #2b3f78;
+}
+
+.is-white .word:not(.is-hint) button {
+  color: #fff;
+}
+
+.is-white .word:not(.is-hint) button.is-memory {
+  background: #2b3f78;
+}
+
+.is-white .word button.is-door::after {
+  background: #fff;
+  color: #17171a;
+}
+
+.is-white .bar {
+  background: linear-gradient(color-mix(in oklab, #ececee, transparent 15%), transparent);
+}
+
+.is-white .finder {
+  background: #fff;
+}
+
+.map {
+  width: min(46rem, calc(100vw - 2 * var(--gutter)));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.map ul {
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.map li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 0.9rem;
+  margin-left: calc(var(--level) * 1.6rem);
+  padding: 0.45rem 0;
+}
+
+.map li button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 1.05rem/1.4 var(--body);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.map li span {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.map li p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-soft);
+}

@@ -36,6 +36,18 @@ Pour les 42 ans, il suffit de tricher : ouvrir la forêt, avancer l'horloge du s
 
 Les jours spéciaux sont dans `src/shared/occasions.ts` : le 10 juillet 2040 (42 bougies à souffler), toute l'année 2042 (une constellation) et le 4/2/42 (42 étoiles filantes). La page d'accueil les fête aussi.
 
-Autres surprises : taper `42` sur la page d'accueil, la console, le code source, l'onglet quand on le quitte, le cabinet dans le cabinet, une visite entre minuit et cinq heures.
+Autres surprises : taper `42` sur la page d'accueil, la console, le code source, l'onglet quand on le quitte, le cabinet dans le cabinet, une visite entre minuit et cinq heures, l’écran-moteur quand son horloge passe 42 ans.
 
 Pour repartir de zéro : `localStorage.removeItem("labs:trail")`, et `labs:forest` pour la mémoire de la forêt.
+
+## Personne : 1 résultat
+
+- « personne » ne donne aucun résultat avant seize choses trouvées, tous lieux confondus. Ensuite, un seul : quelqu'un, assis au bureau.
+- À partir de quatre choses trouvées dans la pièce, la poussière bouge sous le bureau : il y a une signature. L'éclairer (« Liightman », « signature », « papier »…) fait tomber les points des deux i. Ils filent sous la porte : ce sont les yeux de Lyra.
+- La poursuite : dans chaque lieu, les yeux se cachent derrière une chose. La nommer les fait filer ailleurs, et nommer trois autres choses autour aussi. Pendant ce temps, le chat n'est plus dans la pièce. À la septième cachette, Lyra ne s'enfuit plus et ronronne. L'avancée est gardée dans le navigateur.
+- « chat » et « lyra » font ronronner, si le son est activé.
+- La porte de la pièce est fermée à clé : il faut avoir cherché « clé ». Un lien partagé vers le désert y mène quand même.
+- Le désert, derrière la porte : n'importe quel mot écrit là pousse, même un mot qui n'existe pas. Le même mot pousse de la même façon pour tout le monde, et le jour se lève avec eux.
+- Ehdia : son nom (« Ehdia », « druide »…) la fait apparaître dans le tableau d'Allods. Rien ne l'annonce, ni contour ni plan. Un clic sur elle mène à son allod, une vraie île du jeu, avec sa musique si le son est activé. On s'y approche à la molette jusqu'à son visage. La pierre, les cristaux et la brume y restent à trouver. On peut y arriver tout droit par `#/picture/island/ehdia`. De près, deux boutons : l'un change sa tenue, et Elise, son familier, ne vient que pour la bleue ; l'autre l'envoie s'asseoir sur un trône. Elle y va aussi toute seule après quinze secondes près d'elle. « Elise » et « trône » (ou « dragon », « trésor »…) font la même chose.
+- La lettre : dans le cosmos (la fenêtre, puis le télescope), une étoile bouge, et c'est la seule. « lettre », « avion en papier », « humanité », « Dyson », « 2018 »… la montrent telle qu'elle est : une lettre d'août 2018, pliée en avion, qu'on peut déplier et lire. Rien d'autre ne l'annonce, et « Tout est éclairé, ici. » se dit sans elle. Adresse directe : `#/window/telescope/letter`.
+- Le passage depuis Allodex : dans la recherche du Lorebook, « personne », « nobody », « никто », « ehdia » ou « эхдиа » font apparaître un lien discret vers cette adresse. Ehdia, elle, ramène à Allodex.

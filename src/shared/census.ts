@@ -32,7 +32,7 @@ export const QUESTIONS = {
   "went-inside": deed(),
   "convinced-no": deed(),
   "became-specimen": deed(),
-  "first-drawer": choice("microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "fake", "eyes", "slam", "about", "recursive", "stuck", "random", "empty"),
+  "first-drawer": choice("microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "fake", "eyes", "slam", "about", "recursive", "stuck", "random", "empty", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome"),
   "extinct-species": amount(2, 5, 10, 20, 50, 100),
   "fish-convinced": amount(10, 15, 20, 25, 30, 40, 60),
   // The last four limits are the appointments of the forest: 42 seconds, minutes, hours and years.
@@ -50,6 +50,19 @@ export const QUESTIONS = {
   "trial-poggendorff": amount(2, 5, 10, 15, 25, 40),
   "trial-zollner": amount(0.3, 1, 2, 3, 5, 8),
   "trial-flash-lag": amount(2, 5, 10, 15, 25, 40),
+  // What got the most room on the way, and how many things were walked over.
+  "detour-most": choice("none", "crate", "puddle", "cards", "cat", "grave"),
+  "detour-trampled": choice("0", "1", "2", "3", "4", "5"),
+  "dark-first": choice("door", "window", "clock", "desk", "chair", "cup", "screen", "keyboard", "mouse", "mirror", "coat", "light", "bed", "cat", "key", "wall", "picture", "floor", "headphones", "suitcase", "lab", "liightman", "guitar"),
+  // Doors between the room and the deepest place reached.
+  "dark-depth": amount(2, 3, 5, 8, 13, 21, 42),
+  // How far a screen would push itself in a year, before finding out.
+  "screen-guess": choice("nothing", "guitar", "town", "moon"),
+  // In steps.
+  "ant-home": amount(1, 2, 3, 5, 8, 12),
+  "ant-overshoot": amount(1, 3, 5, 7, 9, 12),
+  // In km/h.
+  "jam-slowest": amount(5, 15, 25, 35, 42, 47),
 } satisfies Record<string, Question>
 
 export type QuestionId = keyof typeof QUESTIONS
@@ -85,7 +98,7 @@ export interface Census {
 }
 
 /** Where somebody can be: in front of the cabinet, in one of its drawers, or reading the register. */
-export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes"] as const
+export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome"] as const
 
 export type Place = (typeof PLACES)[number]
 

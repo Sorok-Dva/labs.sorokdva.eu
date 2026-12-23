@@ -2,6 +2,8 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { basename, dirname, resolve } from "node:path"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { createCensusApi } from "./server/api.ts"
+import { Presence } from "./server/presence.ts"
+import { RoadStore } from "./server/road.ts"
 import { CensusStore } from "./server/store.ts"
 import { addressIn } from "./src/shared/address.ts"
 import { previewTags, translatePage } from "./tools/pages.ts"
@@ -79,18 +81,23 @@ function bilingualPages(): Plugin {
 /** Serves the census next to the pages during development, with its own file so that tests never mix with real visitors. */
 function localCensus(): Plugin {
   const mount = (middlewares: Connect.Server) => {
-    const store = new CensusStore(resolve(root, "data/development.sqlite"))
-    const answer = createCensusApi(store)
+    const file = resolve(root, "data/development.sqlite")
+    const store = new CensusStore(file)
+    const road = new RoadStore(file)
+    const answer = createCensusApi(store, new Presence(), road)
     middlewares.use((request, response, next) => {
       answer(request, response).then((isHandled) => !isHandled && next(), next)
     })
-    return store
+    return () => {
+      road.close()
+      store.close()
+    }
   }
   return {
     name: "local-census",
     configureServer(server) {
-      const store = mount(server.middlewares)
-      server.httpServer?.on("close", () => store.close())
+      const close = mount(server.middlewares)
+      server.httpServer?.on("close", close)
     },
     configurePreviewServer(server) {
       mount(server.middlewares)

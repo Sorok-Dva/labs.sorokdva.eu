@@ -1,6 +1,6 @@
 import { t } from "../shared/i18n.ts"
 
-export type SpecimenKind = "microcosm" | "swarm" | "forest" | "illusions" | "fractals" | "letters"
+export type SpecimenKind = "microcosm" | "swarm" | "forest" | "illusions" | "fractals" | "letters" | "cat" | "magnifier" | "phone" | "ant" | "ring"
 export type DrawerKind = "experience" | "fake" | "eyes" | "slam" | "recursive" | "stuck" | "random" | "empty" | "about"
 
 export interface Experience {
@@ -10,6 +10,8 @@ export interface Experience {
   line: string
   color: string
   specimen: SpecimenKind
+  /** Said next to its name until everybody has had time to notice. */
+  isNew?: boolean
 }
 
 export const EXPERIENCES: Experience[] = [
@@ -61,6 +63,51 @@ export const EXPERIENCES: Experience[] = [
     color: "#97a0b5",
     specimen: "letters",
   },
+  {
+    id: "personne-1-resultat",
+    path: "/experiences/personne-1-resultat",
+    title: t("Personne : 1 résultat", "Nobody: 1 result"),
+    line: t("Une pièce noire et sans fond. La lampe, c’est Ctrl+F.", "A dark room with no bottom. The lamp is Ctrl+F."),
+    color: "#ffe04a",
+    specimen: "magnifier",
+    isNew: true,
+  },
+  {
+    id: "le-detour",
+    path: "/experiences/le-detour",
+    title: t("Le détour", "The detour"),
+    line: t("Traversez l’écran. Il y a un chat sur le chemin.", "Cross the screen. There is a cat on the way."),
+    color: "#a8cf9b",
+    specimen: "cat",
+    isNew: true,
+  },
+  {
+    id: "ecran-moteur",
+    path: "/experiences/ecran-moteur",
+    title: t("Votre écran est un moteur", "Your screen is an engine"),
+    line: t("Lâchez-le dans l’espace. Sa lumière le pousse.", "Let go of it in space. Its own light pushes it."),
+    color: "#8fe3d6",
+    specimen: "phone",
+    isNew: true,
+  },
+  {
+    id: "les-echasses",
+    path: "/experiences/les-echasses",
+    title: t("Les échasses", "The stilts"),
+    line: t("Rentrez au nid à l’aveugle. Vous êtes une fourmi.", "Find your nest blind. You are an ant."),
+    color: "#e2b67b",
+    specimen: "ant",
+    isNew: true,
+  },
+  {
+    id: "bouchon-fantome",
+    path: "/experiences/bouchon-fantome",
+    title: t("Le bouchon fantôme", "The phantom jam"),
+    line: t("Suivez le visiteur d’avant. Le prochain vous suivra.", "Follow the visitor before you. The next one will follow you."),
+    color: "#b9a0ff",
+    specimen: "ring",
+    isNew: true,
+  },
 ]
 
 export interface DrawerSpec {
@@ -80,21 +127,26 @@ function experienceDrawer(id: string, x: number, y: number, w: number, h: number
   return { kind: "experience", x, y, w, h, label: experience.title, experience }
 }
 
-export const GRID = { columns: 6, rows: 6 }
+export const GRID = { columns: 7, rows: 7 }
 
 export const DRAWERS: DrawerSpec[] = [
   experienceDrawer("microcosm", 0, 0, 2, 2),
   { kind: "fake", x: 2, y: 0, w: 1, h: 1, label: t("Vrai", "Real") },
   experienceDrawer("drone-swarm", 3, 0, 3, 1),
+  { kind: "slam", x: 6, y: 0, w: 1, h: 1, label: t("Non", "No") },
   { kind: "eyes", x: 2, y: 1, w: 1, h: 1, label: t("Chut", "Shh") },
   experienceDrawer("illusions-visuelles", 3, 1, 2, 2),
-  { kind: "slam", x: 5, y: 1, w: 1, h: 1, label: t("Non", "No") },
+  experienceDrawer("personne-1-resultat", 5, 1, 2, 2),
   experienceDrawer("lettres-muettes", 0, 2, 3, 1),
-  { kind: "about", x: 5, y: 2, w: 1, h: 1, label: "42" },
   experienceDrawer("foret-procedurale", 0, 3, 4, 2),
-  { kind: "recursive", x: 4, y: 3, w: 1, h: 1, label: "Labs" },
-  { kind: "stuck", x: 5, y: 3, w: 1, h: 1, label: t("Coincé", "Stuck") },
-  experienceDrawer("fractales-vivantes", 4, 4, 2, 2),
-  { kind: "random", x: 0, y: 5, w: 2, h: 1, label: t("Au hasard", "At random") },
-  { kind: "empty", x: 2, y: 5, w: 2, h: 1, label: t("Vide", "Empty") },
+  experienceDrawer("le-detour", 4, 3, 2, 1),
+  { kind: "about", x: 6, y: 3, w: 1, h: 1, label: "42" },
+  { kind: "recursive", x: 4, y: 4, w: 1, h: 1, label: "Labs" },
+  experienceDrawer("ecran-moteur", 5, 4, 2, 1),
+  experienceDrawer("les-echasses", 0, 5, 2, 1),
+  { kind: "random", x: 2, y: 5, w: 2, h: 1, label: t("Au hasard", "At random") },
+  { kind: "stuck", x: 4, y: 5, w: 1, h: 1, label: t("Coincé", "Stuck") },
+  experienceDrawer("fractales-vivantes", 5, 5, 2, 2),
+  experienceDrawer("bouchon-fantome", 0, 6, 3, 1),
+  { kind: "empty", x: 3, y: 6, w: 2, h: 1, label: t("Vide", "Empty") },
 ]

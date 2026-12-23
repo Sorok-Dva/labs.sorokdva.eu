@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="Your screen is an engine">Votre écran est un moteur</title>
+    <meta name="description" content="Lâchez votre téléphone dans l’espace, allumé sur une page blanche. Sa lumière le pousse. En un an, jusqu’où ira-t-il ?" data-en="Let go of your phone in space, showing a blank white page. Its light pushes it. How far will it get in a year?" />
+    <meta property="og:title" content="Votre écran est un moteur" data-en="Your screen is an engine" />
+    <meta property="og:description" content="Lâchez-le dans l’espace : sa lumière le pousse. Jusqu’où ira-t-il en un an ?" data-en="Let go of it in space: its own light pushes it. How far will it get in a year?" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/ecran-moteur/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage"></canvas>
+    <main class="engine" id="engine">
+      <div class="reading" id="reading">
+        <h2 id="headline"></h2>
+        <p id="first"></p>
+        <p id="second"></p>
+        <p class="crowd" id="crowd"></p>
+        <p class="visually-hidden" id="milestone" role="status"></p>
+      </div>
+      <fieldset class="guesses" id="guesses">
+        <legend id="question"></legend>
+      </fieldset>
+      <div class="controls" id="controls">
+        <label class="device" id="device-line">
+          <span data-en="You are reading this on">Vous lisez ceci sur</span>
+          <select id="device"></select>
+        </label>
+        <div class="time" id="time" hidden>
+          <button type="button" class="button hurry" id="hurry"></button>
+          <p class="clock">
+            <strong id="clock"></strong>
+            <span id="rate"></span>
+          </p>
+        </div>
+        <div class="engine-actions" id="actions" hidden>
+          <button type="button" class="button is-quiet" id="switch"></button>
+          <button type="button" class="button is-quiet" id="share" hidden data-en="Share">Partager</button>
+          <button type="button" class="button is-quiet" id="again" hidden data-en="Start over">Recommencer</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

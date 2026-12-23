@@ -1,6 +1,6 @@
 # Labs, cabinet de curiosités numériques
 
-Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, six expériences plein écran et un registre anonyme de ce que font les visiteurs.
+Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, quatorze expériences plein écran et un registre anonyme de ce que font les visiteurs.
 
 ```sh
 npm install
@@ -11,7 +11,7 @@ npm run preview   # sert build/ en local
 npm run census    # le serveur du registre, en production
 ```
 
-`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. Les seules requêtes du site sont `/api/census` et `/api/presence`, sur le même domaine.
+`build/` est à servir tel quel. Chaque expérience existe à la fois en `experiences/nom.html` et en `experiences/nom/index.html`, donc aucune règle de réécriture n'est nécessaire. Rien n'est chargé depuis un autre domaine. Les seules requêtes du site sont `/api/census`, `/api/presence`, `/api/road` et `/api/moment`, sur le même domaine.
 
 ## Le registre (statistiques de la communauté)
 
@@ -23,18 +23,24 @@ Le serveur ne publie que des histogrammes : « un trait de plus à sept pétales
 | `src/shared/community.ts` | Enregistrer une réponse, lire le registre, en sortir |
 | `src/shared/standings.ts` | Les phrases (« 12 % des visiteurs ont fait pareil ») |
 | `src/shared/presence.ts` | Signaler la page ouverte et savoir qui d'autre est là |
+| `src/shared/road.ts` | Ce qu'est un trajet recevable dans Le bouchon fantôme, pour la page et le serveur |
+| `src/shared/moments.ts`, `signal.ts` | Les trouvailles que la page signale au fil |
 | `server/` | Le serveur : Node seul, sans dépendance, données dans un fichier SQLite |
 
 Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, le site fonctionne normalement et n'affiche aucune comparaison. Il n'y a pas de compte, donc quelqu'un d'obstiné peut toujours gonfler les chiffres, mais pas effacer les réponses des autres. Le serveur limite à 40 envois par minute et par réseau (un /64 en IPv6), gardé en mémoire une minute.
 
 **Le compteur en direct.** Chaque page visible se signale toutes les 20 secondes avec un numéro tiré au hasard à son ouverture. Le serveur le garde en mémoire, jamais dans le fichier, et l'oublie quand la page se ferme ou se cache, ou après 50 secondes de silence. Le total des visiteurs est la question `visit` du registre : un navigateur compte une fois, à son premier geste, et les robots ne comptent pas. Qui sort du registre n'est plus compté du tout.
 
+**La file du bouchon fantôme.** Chaque visiteur suit la voiture du précédent, puis la sienne est suivie par le suivant. Le serveur garde pour cela 91 positions par trajet (une toutes les demi-secondes) et sa place dans la file, sans date, sans reçu et sans lien avec le registre. Il refuse un trajet impossible : trop rapide, en marche arrière, à travers la voiture de devant ou trop loin d'elle. Après 22 conducteurs, une nouvelle file commence, et seules les trois dernières sont gardées. Le trajet d'un visiteur sorti du registre n'est pas envoyé.
+
+**Le fil.** Avec `LABS_FEED`, le serveur raconte en direct ce qui se passe dans un salon Discord : une arrivée, une première réponse, un trajet, un secret trouvé (`server/feed.ts`). Il dit toujours « quelqu'un » : ni adresse, ni numéro, ni mot tapé. Les messages partent groupés, toutes les cinq secondes au plus. L'adresse du webhook est un secret : elle ne vit que dans l'environnement du serveur, jamais dans le dépôt, la page ou les journaux. Sans elle, il n'y a pas de fil. Qui sort du registre n'y apparaît plus.
+
 En développement, `npm run dev` sert aussi le registre, avec son propre fichier (`data/development.sqlite`).
 
 En production, il faut Node 22.18 ou plus récent (ou `server/Dockerfile`) et une règle nginx, à placer dans le `server` du site :
 
 ```nginx
-location ~ ^/api/(census|presence)$ {
+location ~ ^/api/(census|presence|road|moment)$ {
     access_log off;  # le registre promet de ne garder aucune adresse
     proxy_pass http://127.0.0.1:4242;
     proxy_set_header X-Real-IP $remote_addr;
@@ -42,7 +48,7 @@ location ~ ^/api/(census|presence)$ {
 }
 ```
 
-Variables : `PORT` (4242), `HOST` (127.0.0.1), `LABS_CENSUS` (chemin du fichier SQLite, à sauvegarder). Avec Docker, ne publier le port que sur `127.0.0.1`.
+Variables : `PORT` (4242), `HOST` (127.0.0.1), `LABS_CENSUS` (chemin du fichier SQLite, à sauvegarder), `LABS_FEED` (adresse du webhook Discord, facultative et secrète). Avec Docker, ne publier le port que sur `127.0.0.1`.
 
 Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question", valeur)` dans l'expérience, une phrase dans `PHRASES`. Ne jamais changer l'ordre ou les limites des colonnes d'une question déjà en ligne : créer une nouvelle question.
 
@@ -55,6 +61,16 @@ Pour ajouter une question : une ligne dans `QUESTIONS`, un `record("ma-question"
 4. Partage : `offerShare(bouton, …)` avec la phrase, les chiffres et la scène à peindre, puis une entrée dans `SCENES` de `tools/draw_previews.mjs` pour l'aperçu des liens. Sans cette image, le build s'arrête.
 
 Les textes français et anglais s'écrivent côte à côte : `t("français", "english")` dans le code, `data-en="…"` dans le HTML (balises `<title>` et `<meta>` comprises).
+
+## Les essais
+
+`trials/` contient des pages servies par `npm run dev` mais jamais publiées : `/trials/<nom>.html`. Elles n'ont ni tiroir, ni question au registre.
+
+La clé des rues, Murmuration et Julia y attendent d'être retravaillées. Elles partagent le rendu Three.js et les commandes WebXR de `src/shared/instrument.ts`. Un casque compatible propose « Entrer en VR » en contexte sécurisé (HTTPS ou localhost). La gâchette sert à viser les objets et les commandes. Dans la rue, viser le sol téléporte le visiteur. Avec deux manettes suivies, « En main » pose la maquette sur la manette gauche.
+
+Sur écran, les flèches permettent de tailler la clé, de tourner la maquette et de marcher sur le quai. Julia accepte la molette, le pincement et les touches + et −. « Suivre le courant » recalcule un point de la frontière à la précision du zoom. Murmuration conserve le dernier dessin quand les oiseaux se dispersent.
+
+Le fragment du lien partagé contient la clé et ses histoires, les coordonnées de Julia ou les traits de Murmuration.
 
 ## Microcosm : le bestiaire
 
@@ -83,6 +99,43 @@ node tools/draw_previews.mjs http://localhost:5173 microcosm  # une seule
 ## L'énigme et les surprises
 
 Tout est expliqué dans [SPOILERS.md](SPOILERS.md). Mieux vaut avoir ouvert le tiroir « Vrai » avant de le lire.
+
+## Personne : 1 résultat, le monde dans le noir
+
+Quinze lieux en 3D, chacun vu de l'intérieur d'une chose de la pièce ou d'un autre lieu. Tout se trouve dans `src/experiences/personne-1-resultat/` :
+
+| Fichier | Rôle |
+| --- | --- |
+| `places/<lieu>.ts` | Un lieu : `names` (ce qu'on peut y nommer), `line` (la phrase d'entrée) et `build` (ce qu'on y voit) |
+| `places.ts` | La liste des lieux, leurs titres, et `name()` pour déclarer une chose |
+| `kit.ts` | De quoi construire : `World`, `Thing`, formes et matières |
+| `stage.ts` | Le rendu : contours à l'encre, lumière qui part du cœur des choses, halo |
+| `journey.ts`, `worlds.ts` | Le zoom d'un lieu à l'autre, et l'image de chaque lieu dans sa porte |
+| `letter.ts` | La lettre d'août 2018, mot pour mot : on n'y corrige que l'orthographe |
+| `ambience.ts` | La musique du lieu où l’on est, si le son est activé |
+| `dust.ts` | La poussière, qui flotte autrement là où il y a quelque chose |
+| `chase.ts`, `eyes.ts` | La poursuite |
+| `words.ts` | Reconnaître un mot, ses pluriels et ses fautes |
+
+**Ajouter une chose** : une ligne `name("clé", t("mots français", "english words"), t("phrase", "sentence"))` dans `names`, puis `world.thing("clé", { at, pool, reach, anchor, heart })` dans `build`. Le premier mot est celui qui s'affiche une fois la chose trouvée. `door` en fait une entrée vers un autre lieu, `isVague` la retire de la poussière, `isSecret` la cache aussi du plan, `isGiven` la montre dès l’entrée. Une `door` avec `needs: "clé"` reste fermée tant que cette autre chose du même lieu n’est pas trouvée. Les noms ne s’affichent qu’au survol (au premier toucher sur un téléphone).
+
+**S’approcher dans un lieu** : `world.view.closer` donne une suite de points de vue, du plus loin au plus près. La molette les parcourt, et on tourne librement autour. `floor` empêche de passer sous le sol. `world.music` donne sa musique au lieu, et `load` va chercher ses fichiers lourds seulement pour qui y entre. `reached` dit à quelle proximité chaque point de vue est atteint, de 0 à 1. `world.actions` ajoute des boutons, visibles de près. L’allod d’Ehdia (`places/haven.ts`) se sert de tout cela.
+
+**Ehdia bouge** : `places/avatar.ts` l’habille, la fait marcher et s’asseoir, `places/sparks.ts` rejoue les effets de particules du jeu. Sa tenue bleue, son familier et le trône ne se téléchargent qu’à son approche. Les fichiers `.pack` sont des modèles GLB compressés avec gzip (`gzip -9`), que `places/packs.ts` décompresse dans le navigateur.
+
+**Rien ne se montre avant d'être nommé** : ni silhouette, ni nombre de lettres. La poussière dit où, jamais quoi. Un décor (`world.set`) ne doit donc pas trahir la forme d'une chose encore cachée.
+
+**Les mots qui ne poussent pas** : `src/shared/weeds.ts` les range par thème (haine, guerre, pouvoir, tristesse…), et chaque thème a ses phrases, qui répondent par la lumière sans jamais répéter le mot. La détresse et les violences subies donnent aussi un numéro à appeler. Les mots les plus durs y sont chiffrés (`turn`), pour ne pas avoir à les lire. `FINE` et `ACCENTED` laissent passer ceux qui leur ressemblent, comme « pique-nique ».
+
+**Ajouter un lieu** : son fichier, sa ligne dans `PLACES` et `TITLES`, et une chose dont la `door` y mène. `npm test` vérifie que tout lieu est accessible et qu'aucun mot ne désigne deux choses.
+
+Une adresse (`#/picture/island`) est faite des clés des portes. En renommer une casse les liens déjà partagés.
+
+Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex.eu). Allods Online et ses images appartiennent à leurs ayants droit, ces fichiers ne sont donc pas réutilisables ailleurs.
+
+## Votre écran est un moteur : les images de la NASA
+
+`src/experiences/ecran-moteur/world` contient le monde en 3D, presque entièrement calculé. Seules la Terre, la Lune et la France viennent d'images et de relevés, réduits et hébergés ici : [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) et [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) (NASA Earth Observatory), [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (NASA's Scientific Visualization Studio), le relief de [NOAA NCEI](https://www.ncei.noaa.gov) (exagéré dix fois environ) et le contour de [Natural Earth](https://www.naturalearthdata.com), tous dans le domaine public. Sans WebGL, l'expérience retombe sur un dessin en 2D.
 
 ## Lettres muettes : la prononciation
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="The detour, cross the screen">Le détour, traversez l’écran</title>
+    <meta name="description" content="Allez d’un cercle à l’autre avec votre pointeur. Il y a parfois quelque chose sur le chemin." data-en="Go from one circle to the other with your pointer. Sometimes there is something on the way." />
+    <meta property="og:title" content="Le détour" data-en="The detour" />
+    <meta property="og:description" content="Allez d’un cercle à l’autre. Rien ne vous oblige à contourner le chat." data-en="Go from one circle to the other. Nothing forces you to go around the cat." />
+    <meta name="theme-color" content="#cddcc6" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/le-detour/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage" tabindex="0"></canvas>
+    <p class="order" id="order" role="status"></p>
+    <main class="verdict" id="verdict" hidden>
+      <div class="verdict-text">
+        <h2 id="verdict-title"></h2>
+        <p id="verdict-body"></p>
+        <p class="crowd" id="crowd"></p>
+        <dl class="passages" id="passages"></dl>
+        <div class="verdict-actions">
+          <button type="button" class="button" id="share" data-en="Share">Partager</button>
+          <button type="button" class="button is-quiet" id="again" data-en="Cross again">Retraverser</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
