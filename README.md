@@ -130,6 +130,12 @@ Quinze lieux en 3D, chacun vu de l'intérieur d'une chose de la pièce ou d'un a
 
 Une adresse (`#/picture/island`) est faite des clés des portes. En renommer une casse les liens déjà partagés.
 
+**Les chansons** : `places/songs.ts` dit quoi jouer, `deck.ts` le joue, `karaoke.ts` affiche les mots. Dans `public/songs/`, un `.json` contient les lignes d'une chanson : ses mots avec leur début et leur fin en secondes, et leur traduction. Les scènes se règlent sur ces secondes (`STEPS` et `PATH` dans `unison.ts` et `visions.ts`). Sans le fichier son, le lecteur de YouTube prend le relais, sans karaoké. Les enregistrements, les paroles et leur traduction appartiennent à leurs auteurs : ils ne sont donc pas dans ce dépôt, seulement sur le serveur. Le site fonctionne sans eux.
+
+Le piano joue la Gnossienne n° 1 d'Erik Satie, d'après la partition de [Mutopia](https://www.mutopiaproject.org) gravée par Knute Snortum (CC BY-SA 4.0), avec les sons du [Salamander Grand Piano](https://sfzinstruments.github.io/pianos/salamander) d'Alexander Holm (CC BY 3.0).
+
+Le round 3 est rejoué en 3D : les coupes, la caméra et les gestes ont été relevés sur la vidéo, aucune image n'en est reprise. Les corps viennent de [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0 1.0).
+
 Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex.eu). Allods Online et ses images appartiennent à leurs ayants droit, ces fichiers ne sont donc pas réutilisables ailleurs.
 
 ## Votre écran est un moteur : des atomes au commencement

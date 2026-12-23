@@ -6,3 +6,6 @@ tools/data
 /data
 # Solutions stay on the computer of the author.
 /SPOILERS.md
+# Recordings, lyrics and what is drawn from a video belong to their authors: only the server has them.
+/public/songs/*
+!/public/songs/piano.m4a

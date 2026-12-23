@@ -1,5 +1,6 @@
 import type * as THREE from "three"
 import { t } from "../../shared/i18n.ts"
+import type { Deck } from "./deck.ts"
 import type { Vec, World } from "./kit.ts"
 
 export type PlaceId = "room" | "bulb" | "sea" | "allods" | "haven" | "sisyphus" | "stage" | "guitar" | "screen" | "roofs" | "cosmos" | "bed" | "white" | "desert" | "head"
@@ -56,6 +57,17 @@ export interface Context {
   isLit(id: PlaceId, key: string): boolean
   /** What is being searched for. */
   typed(): string
+  /** Where songs are played. */
+  deck: Deck
+  /** Goes to one of the spots of the place, or back to where one sees all of it. */
+  stand(spot: string | null, isCut?: boolean): void
+  /** Which spot of this place somebody is standing in. */
+  standing(id: PlaceId): string | null
+  say(text: string): void
+  /** Draws something once where nobody sees it, so that it does not stutter the day it shows up. */
+  rehearse(object: THREE.Object3D): void
+  /** Takes the whole screen for a show, or gives it back. */
+  fillScreen(isFull: boolean): void
 }
 
 export interface PlaceModule {

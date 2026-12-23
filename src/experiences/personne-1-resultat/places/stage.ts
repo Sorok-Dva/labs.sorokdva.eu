@@ -3,9 +3,19 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { createWoodTexture } from "../../../hub/textures.ts"
 import { t } from "../../../shared/i18n.ts"
 import { createRandom } from "../../../shared/random.ts"
-import { playNoise, playTone } from "../../../shared/sound.ts"
-import { ball, box, grain, mould, paint, placeAt, rod, slab, tube, turned, type Vec, World } from "../kit.ts"
-import { type Name, name, type PlaceModule } from "../places.ts"
+import { canBeHeard, isSilenced, isSoundOn, playNoise, playTone, setSound } from "../../../shared/sound.ts"
+import type { Song } from "../deck.ts"
+import { type Action, ball, box, grain, mould, paint, placeAt, rod, slab, type Spot, type Thing, tube, turned, type Vec, World } from "../kit.ts"
+import { type Context, type Name, name, type PlaceModule } from "../places.ts"
+import { Fire, tongue } from "./fire.ts"
+import { createScore, Strings } from "./gnossienne.ts"
+import { Pyre } from "./pyre.ts"
+import { clack, clunk, createRadio, roll } from "./radio.ts"
+import { Battle } from "./battle.ts"
+import { ROUND_LENGTH, Storm, stormAt, voiceAt } from "./round.ts"
+import { COUNT_IN, createSolo, type Drum, ENOUGH, STEP, Streak } from "./solo.ts"
+import { FLAMES, follow, ROUND, UNISON } from "./songs.ts"
+import { Unison, walk } from "./unison.ts"
 
 const MEMORY = { isMemory: true }
 const names: readonly Name[] = [
@@ -16,18 +26,16 @@ const names: readonly Name[] = [
   name("ticket", t("billet,ticket,Till Lindemann,20.11.2025,20 novembre 2025,Paris", "ticket,Till Lindemann,20.11.2025,20 november 2025,Paris"), t("Paris, 20.11.2025. Le billet est plié sur le nom de la tournée. À l’intérieur, une liste écrite à la main.", "Paris, 20.11.2025. The ticket is folded over the name of the tour. Inside, a handwritten list."), MEMORY),
   name("setlist", t("liste,setlist,feuille,papier", "list,setlist,sheet,paper"), t("Entre deux titres, un blanc de la largeur exacte d’un mot. Le papier est usé à cet endroit.", "Between two titles, a gap exactly one word wide. The paper is worn at that spot."), MEMORY),
   name("audience", t("public,foule,fosse,mains,concert", "audience,crowd,pit,hands,concert"), t("Les téléphones disparaissent dans les poches. Le refrain continue à faire de la lumière.", "The phones go back into the pockets. The chorus still gives off light."), MEMORY),
-  name("poster", t("affiche,Мастяк,mastyak,chrono,poster", "poster,Мастяк,mastyak,clock,timer"), t("Sur l’affiche, le nom change d’alphabet. Au bord de la scène, le chrono est déjà lancé.", "On the poster, the name switches alphabet. At the edge of the stage, the clock is already running."), MEMORY),
+  name("poster", t("affiche,Мастяк,mastyak,chrono,poster", "poster,Мастяк,mastyak,clock,timer"), t("Troisième round. Au bord de l’affiche, le chrono est déjà lancé.", "Third round. At the edge of the poster, the clock is already running."), MEMORY),
   name("record", t("disque,vinyle,Горгород,gorgorod,Oxxxymiron,оксимирон,tour", "record,vinyl,Горгород,gorgorod,Oxxxymiron,оксимирон,tower"), t("Une ville tient sur un disque. Du haut de la tour, chaque rue ressemble à une ligne de texte.", "A city fits on a record. From the top of the tower, every street looks like a line of text."), MEMORY),
   name("daisy", t("marguerite,fleur,Лёшка,Поворот не туда,Daisy", "daisy,flower,Лёшка,Поворот не туда"), t("Tu reconnais la voix avant de reconnaître le titre. Dans le virage, une marguerite a poussé entre les pistes.", "You know the voice before you know the title. In the bend, a daisy has grown between the tracks."), MEMORY),
   name("dictionary", t("dictionnaire,traduction,paroles,texte", "dictionary,translation,lyrics,text"), t("Un mot souligné trois fois. En français, il en faut sept pour le dire, et on perd la rime.", "One word, underlined three times. In French, it takes seven to say it, and the rhyme is lost."), MEMORY),
   name("piano", t("piano,touches,clavier", "piano,keys,keyboard"), t("Quatre-vingt-huit touches et le silence. Le silence se joue aussi, c’est la touche la plus difficile.", "Eighty-eight keys and silence. Silence is played too, and it is the hardest key."), MEMORY),
+  name("radio", t("radio,poste,poste radio,radiocassette,magnétophone,ghetto-blaster,boombox,antenne", "radio,boombox,ghetto blaster,tape player,tape recorder,stereo,aerial"), t("L’antenne cherche une station qui n’émet plus. Le compartiment, lui, attend quelque chose qui se rembobine au crayon.", "The aerial is looking for a station that has gone silent. The bay is waiting for something that is rewound with a pencil."), MEMORY),
   name("speaker", t("enceinte,ampli,mur de son,haut-parleur", "speaker,amp,wall of sound,loudspeaker"), t("La basse arrive dans la poitrine avant d’arriver aux oreilles.", "The bass gets to your chest before it gets to your ears.")),
 ]
 
 const BEAT = 140 / 60
-/** A tune that only knows a few of the keys: how many half tones above the lowest one. */
-const TUNE = [36, 43, 48, 51, 55, 51, 48, 46, 34, 41, 46, 50, 53, 50, 46, 43]
-
 /** Many shapes as one, so that they can be repeated. */
 function merge(...parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return mergeGeometries(parts.map((part) => (part.index ? part.toNonIndexed() : part)))!
@@ -55,7 +63,7 @@ function createDancer(left: Vec[], right: Vec[]): THREE.BufferGeometry {
 }
 
 /** Inside the headphones: a concert on the left, a battle on the right, and the instruments that are played at home. */
-function build(): World {
+function build({ deck, say, stand: goTo, standing, fillScreen, rehearse }: Context): World {
   const world = new World()
   Object.assign(world.view, { fov: 40, sway: 1.1, wide: 1.42, tall: 1.46, near: 0.1, far: 90 })
   world.view.position.set(0, 6.2, 15)
@@ -64,6 +72,7 @@ function build(): World {
   const concrete = grain(61, 80, 7)
   const cloth = grain(62, 40, 5, true)
   const wood = createWoodTexture()
+  const shows = { city: new Unison(), pyre: new Pyre(), storm: new Storm(), battle: new Battle() }
   const steel = { color: 0x5b6068, metalness: 0.85, roughness: 0.42 }
   const chrome = { color: 0xd4d8dd, metalness: 0.96, roughness: 0.16 }
 
@@ -100,6 +109,8 @@ function build(): World {
   world.scene.add(lattice)
   for (const [y, z] of [[6.58, -2.8], [7.26, -2.8], [6.58, -3.4], [7.26, -3.4]]) world.set(rod(0.045, 0.045, 24, 10), steel, [0, y, z], [0, 0, Math.PI / 2])
 
+  const hall = [...world.scene.children]
+
   // Light: warm on the side of the concert, cold on the side of the battle
 
   world.scene.add(new THREE.HemisphereLight(0xc7b8d8, 0x2a1c16, 0.42))
@@ -118,7 +129,7 @@ function build(): World {
   frost.position.set(10, 6.4, 1.5)
   frost.target.position.set(3.2, 1.2, -1.4)
   for (const light of [key, ember, frost]) world.scene.add(light, light.target)
-  const haze: { glow: { value: number }; group: THREE.Mesh; lean: number; pace: number }[] = []
+  const haze: { glow: { value: number }; group: THREE.Mesh; lean: number; pace: number; side: number }[] = []
   const beam = (x: number, color: number, lean: number, pace: number): void => {
     const lamp = turned([[0, 0.34], [0.13, 0.34], [0.17, 0.2], [0.2, -0.08], [0.17, -0.08], [0.12, 0.1], [0, 0.12]], 24)
     const head = world.set(lamp, { color: 0x1d1d21, roughness: 0.5, metalness: 0.5, isDoubleSided: true }, [x, 6.32, -2.75], [0, 0, lean])
@@ -130,7 +141,8 @@ function build(): World {
       vertexShader: "varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = position; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }",
       fragmentShader: "varying vec3 vP; varying vec3 vN; varying vec3 vV; uniform float uGlow; uniform vec3 uColor; void main() { float soft = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float fall = 1.0 + vP.y / 7.5; gl_FragColor = vec4(uColor * soft * uGlow * fall * fall * 0.2, 1.0); }",
     })))
-    haze.push({ glow, group: head, lean, pace })
+    haze.push({ glow, group: head, lean, pace, side: Math.sign(x + 0.5) })
+    hall.push(head)
   }
   beam(-6.2, 0xff6a2a, 0.22, 0.31)
   beam(-3.4, 0xff8a3a, -0.16, 0.42)
@@ -140,6 +152,7 @@ function build(): World {
 
   // The concert
 
+  const before = new Set(world.scene.children)
   const grid = paint(64, 64, (c) => {
     c.fillStyle = "#8a8a90"
     c.fillRect(0, 0, 64, 64)
@@ -153,6 +166,8 @@ function build(): World {
     world.set(rod(0.04, 0.04, 0.9, 10), steel, [-4.95 + i * 0.76, 0.44, -3.2])
     if (i < 5) world.set(rod(0.022, 0.022, 1.12, 8), steel, [-4.57 + i * 0.76, 0.44, -3.2], [0, 0, i % 2 ? 0.75 : -0.75])
   }
+
+  hall.push(...world.scene.children.filter((object) => !before.has(object)))
 
   const speaker = world.thing("speaker", { at: [-6.05, 0, -3.5], turn: 0.3, pool: 3.4, reach: 4.4, anchor: [0.1, 3.95, 0.7], heart: [0, 2.2, 0.4] })
   const tolex = { color: 0x24242a, bump: cloth, bumpScale: 1.2, roughness: 0.85 }
@@ -195,30 +210,7 @@ function build(): World {
 
   const flame = world.thing("flame", { at: [-3.05, 0.96, -4], pool: 4, reach: 4.6, anchor: [-0.05, 3.5, 0.5], heart: [0, 0.6, 0] })
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
-  const fires = { uTime: { value: 0 }, uLit: { value: 0 }, uPuff: { value: 0 } }
-  const burning = (seed: number, tall: number): THREE.ShaderMaterial => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { ...fires, uSeed: { value: seed }, uTall: { value: tall } },
-    vertexShader: `uniform float uTime, uSeed, uTall; varying float vUp; varying vec3 vN, vV, vP;
-void main() { vec3 p = position; float up = p.y / uTall; vUp = up; float t = uTime * 5.0 + uSeed * 9.0;
-  float k = up * up * uTall * 0.09; p.x += (sin(p.y * 3.1 - t) + 0.6 * sin(p.y * 7.3 - t * 1.9)) * k; p.z += cos(p.y * 3.7 - t * 1.2) * k; p.y *= 0.9 + 0.12 * sin(t * 1.7);
-  vP = p; vec4 v = modelViewMatrix * vec4(p, 1.0); vV = v.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `uniform float uTime, uSeed, uLit, uPuff; varying float vUp; varying vec3 vN, vV, vP;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
-  vec2 q = vec2(vP.x * 4.0 + vP.z * 3.0 + uSeed * 31.0, vP.y * 1.9 - uTime * 4.6); float lick = noise(q) * 0.62 + noise(q * 2.3) * 0.38;
-  float body = core * smoothstep(1.12, 0.6, vUp + (lick - 0.5) * 0.5); float heat = body * (1.15 - vUp * 0.45) * (0.55 + lick * 0.9);
-  vec3 color = mix(vec3(0.42, 0.035, 0.004), vec3(0.95, 0.24, 0.025), smoothstep(0.1, 0.5, heat)); color = mix(color, vec3(1.5, 0.72, 0.2), smoothstep(0.55, 1.0, heat));
-  gl_FragColor = vec4(color * smoothstep(0.02, 0.32, heat) * uLit * (0.8 + uPuff * 0.5), 1.0); }`,
-  })
-  const tongue = (tall: number, wide: number, bend: number): THREE.BufferGeometry => mould(turned(Array.from({ length: 30 }, (_, i): [number, number] => {
-    const u = i / 29
-    return [wide * (0.42 + 0.58 * Math.sin(Math.min(1, u * 2.6) * Math.PI * 0.5)) * (1 - u) ** 0.8 * (1 + Math.sin(u * 13) * 0.07) + 0.001, u * tall]
-  }), 28), (p) => {
-    const u = p.y / tall
-    p.x += Math.sin(u * 4.4 + bend) * u * wide * 0.75
-  })
+  const fire = new Fire()
   /** Flames that are only outlines, until the real ones burn. */
   const ghosts: THREE.Mesh[] = []
   const plumes: { group: THREE.Group; tall: number; seed: number }[] = []
@@ -233,9 +225,9 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
     ghosts.push(flame.add(outer, ghost, [0, 0, 0], [0, 0, 0], group))
     const side = tongue(tall * 0.55, 0.24, i * 2 + 1.7)
     for (const [dx, lean] of [[-0.22, 0.3], [0.24, -0.26]]) ghosts.push(flame.add(side, ghost, [dx, 0.05, 0.1], [0, 0, lean], group))
-    group.add(new THREE.Mesh(outer, burning(i + 0.1, tall)), new THREE.Mesh(tongue(tall * 0.72, 0.27, i * 2 + 0.4), burning(i + 0.5, tall * 0.72)))
+    group.add(new THREE.Mesh(outer, fire.matter(i + 0.1, tall)), new THREE.Mesh(tongue(tall * 0.72, 0.27, i * 2 + 0.4), fire.matter(i + 0.5, tall * 0.72)))
     for (const [dx, lean] of [[-0.22, 0.3], [0.24, -0.26]]) {
-      const lick = new THREE.Mesh(side, burning(i + dx, tall * 0.55))
+      const lick = new THREE.Mesh(side, fire.matter(i + dx, tall * 0.55))
       lick.position.set(dx, 0.05, 0.1)
       lick.rotation.z = lean
       group.add(lick)
@@ -252,9 +244,9 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
   flame.update = (dt, time, lit) => {
     puff *= Math.exp(-dt * 1.8)
     for (const mesh of ghosts) mesh.visible = lit < 0.5
-    fires.uTime.value = time
-    fires.uLit.value = lit
-    fires.uPuff.value = puff
+    fire.common.uTime.value = time
+    fire.common.uLit.value = lit
+    fire.common.uPuff.value = puff
     for (const { group, seed } of plumes) {
       const breath = 0.78 + 0.22 * Math.sin(time * 1.3 + seed * 2.1) + puff * 0.42
       group.scale.set(1 + puff * 0.12, lit ? breath * lit : 1, 1 + puff * 0.12)
@@ -281,10 +273,12 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
   chorus.position.set(0.2, 2.9, -1.2)
   audience.group.add(chorus)
   let since = 0
+  /** How much they jump. */
+  let cheer = 0
   audience.touch = () => playNoise({ frequency: 900, duration: 1.6, gain: 0.35, q: 0.4 })
   audience.update = (dt, time, lit) => {
     since = lit > 0.9 ? since + dt : 0
-    for (const [i, group] of groups.entries()) group.position.y = lit * Math.abs(Math.sin(time * BEAT * Math.PI * 0.5 + i * 1.1)) * 0.11
+    for (const [i, group] of groups.entries()) group.position.y = lit * Math.abs(Math.sin(time * BEAT * Math.PI * 0.5 + i * 1.1)) * (0.11 + cheer * 0.2)
     // The phones go back into the pockets, one after the other.
     phones.forEach((phone, i) => {
       const down = THREE.MathUtils.smoothstep(since, 2.2 + i * 0.35, 3 + i * 0.35)
@@ -492,33 +486,160 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
   const jump = { height: 0, speed: 0 }
   let hit = 0
   let strike = 0
-  const boom = (): void => {
-    playTone({ frequency: 62, duration: 0.42, gain: 0.7 })
-    playNoise({ frequency: 130, duration: 0.09, gain: 0.7, q: 0.8 })
+  const SOUNDS: Record<Drum, (force: number, delay?: number) => void> = {
+    kick: (force, delay) => {
+      playTone({ frequency: 62, duration: 0.42, gain: 0.7 * force, delay })
+      playNoise({ frequency: 130, duration: 0.09, gain: 0.7 * force, q: 0.8, delay })
+    },
+    snare: (force, delay) => {
+      playNoise({ frequency: 1900, duration: 0.16, gain: 0.75 * force, q: 0.5, delay })
+      playTone({ frequency: 190, duration: 0.14, gain: 0.3 * force, type: "triangle", delay })
+    },
+    hat: (force, delay) => playNoise({ frequency: 8600, duration: 0.06, gain: 0.3 * force, q: 0.6, delay }),
+    crash: (force, delay) => playNoise({ frequency: 7200, duration: 1.4, gain: 0.35 * force, q: 0.4, delay }),
+    ...Object.fromEntries((["high", "low", "floor"] as const).map((drum, i) => [drum, (force: number, delay?: number) => {
+      playTone({ frequency: [168, 124, 84][i], duration: 0.36, gain: 0.55 * force, delay })
+      playNoise({ frequency: [900, 700, 480][i], duration: 0.07, gain: 0.45 * force, q: 0.7, delay })
+    }])) as Record<"high" | "low" | "floor", (force: number, delay?: number) => void>,
   }
+  /** Where the sticks land. */
+  const HEADS: Record<Drum, Vec> = { kick: [0, 0, 0], snare: [-0.95, 1, 0.1], hat: [-1.42, 1.22, 0.3], high: [-0.36, 1.68, 0.16], low: [0.36, 1.68, 0.16], floor: [1.02, 0.9, -0.05], crash: [-1.02, 2.15, -0.42] }
+  const streak = new Streak()
+  const solo = createSolo()
+  /** What plays by itself: since when, and how far it has got. */
+  const encore = { time: -1, next: 0, hand: 0, flash: 0, bar: -1 }
+  const hands = sticks.map((pivot) => ({ rest: pivot.position.clone(), turn: pivot.rotation.y, goal: pivot.position.clone(), strike: 0 }))
+  let clock = 0
   drums.touch = () => {
+    if (encore.time >= 0) return
     const step = strike++ % 4
+    const row = streak.hit(clock)
     hit = 1
-    if (step % 2 === 0) boom()
-    playNoise({ frequency: 1900, duration: 0.16, gain: 0.75, q: 0.5 })
-    playTone({ frequency: 190, duration: 0.14, gain: 0.3, type: "triangle" })
+    wave("snare", row / ENOUGH)
+    if (step % 2 === 0) SOUNDS.kick(1)
+    SOUNDS.snare(1)
     if (step === 3) {
-      playNoise({ frequency: 7200, duration: 1.4, gain: 0.35, q: 0.4 })
+      SOUNDS.crash(1)
       cymbals[strike % 2].swing = 1
     }
-    jump.speed = 2.5
+    // The longer it goes on, the higher it jumps.
+    jump.speed = 2.5 + (Math.min(row, ENOUGH) / ENOUGH) * 2.3
+    if (row < ENOUGH) return
+    Object.assign(encore, { time: 0, next: 0, flash: 0 })
+    jump.speed = 16
+    for (let i = 0; i < 4; i++) playNoise({ frequency: 2700, duration: 0.05, gain: 0.9, q: 5, delay: (i * 4) * STEP })
+  }
+  const circle42 = drums.add(new THREE.TorusGeometry(0.62, 0.012, 8, 90), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), [0, 0.74, 0.64])
+  const burst = new THREE.PointLight(0xfff0d8, 0, 14, 1.3)
+  burst.position.set(0, 2.2, 2.2)
+  drums.group.add(burst)
+  /** Every stroke leaves a circle that opens and fades. */
+  const waves = Array.from({ length: 16 }, () => {
+    const mesh = drums.add(new THREE.TorusGeometry(1, 0.035, 6, 60), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+    mesh.visible = false
+    return { mesh, size: 0, life: 0 }
+  })
+  let waved = 0
+  const WAVES: Record<Drum, { at: Vec; turn: Vec; size: number; color: number }> = {
+    kick: { at: [0, 0.74, 0.66], turn: [0, 0, 0], size: 0.66, color: 0xffffff },
+    snare: { at: [-0.95, 1.01, 0.1], turn: [1.41, 0, 0], size: 0.36, color: 0xffd27a },
+    hat: { at: [-1.42, 1.24, 0.3], turn: [1.41, 0, 0], size: 0.28, color: 0x9dc4ff },
+    high: { at: [-0.36, 1.68, 0.12], turn: [1.15, 0, 0], size: 0.33, color: 0xff7ab8 },
+    low: { at: [0.36, 1.68, 0.12], turn: [1.15, 0, 0], size: 0.35, color: 0x7affb0 },
+    floor: { at: [1.02, 0.9, -0.05], turn: [1.47, 0, 0], size: 0.42, color: 0x7aa8ff },
+    crash: { at: [-1.02, 2.14, -0.42], turn: [1.2, 0, 0], size: 0.6, color: 0xffb03a },
+  }
+  const wave = (drum: Drum, force: number, at = WAVES[drum].at): void => {
+    const { mesh } = Object.assign(waves[waved++ % waves.length], { size: WAVES[drum].size, life: 0.5 + force * 0.5 })
+    mesh.position.set(...at)
+    mesh.rotation.set(...WAVES[drum].turn)
+    ;(mesh.material as THREE.MeshBasicMaterial).color.set(WAVES[drum].color)
+  }
+  /** Plays what comes next, a little ahead for the ears and right on time for the eyes. */
+  const playSolo = (dt: number): void => {
+    encore.time += dt
+    while (encore.next < solo.hits.length && solo.hits[encore.next].at < encore.time + 0.1) {
+      const { at, drum, force } = solo.hits[encore.next++]
+      const delay = Math.max(0, at - encore.time)
+      SOUNDS[drum](force * 0.8, delay)
+      if (drum === "kick") {
+        hit = force
+        thump = Math.max(thump, force * 1.5)
+        wave(drum, force)
+        continue
+      }
+      const side = drum === "crash" ? (encore.next % 2) : drum === "hat" ? 0 : drum === "floor" ? 1 : encore.hand++ % 2
+      const [x, y, z] = drum === "crash" && side ? [1.12, 2.27, -0.4] : HEADS[drum]
+      wave(drum, force, drum === "crash" ? [x, y, z] : undefined)
+      // From behind, where the drummer would be sitting.
+      hands[side].goal.set(x * 0.94, y + 0.12, z - 0.6)
+      hands[side].strike = force
+      if (drum === "crash") {
+        cymbals[side].swing = 1.4
+        encore.flash = 1
+        puff = 1
+      }
+      if (drum === "snare" && force > 0.6) jump.speed = Math.max(jump.speed, 1.8)
+    }
+    if (encore.time < solo.length + 2.4) return
+    encore.time = -1
+    // What went up comes down again.
+    Object.assign(jump, { height: 7, speed: 0 })
+    say(t("Quarante-deux d’affilée.\nLa batterie a répondu.", "Forty-two in a row.\nThe drums have answered."))
   }
   drums.update = (dt, time, lit) => {
+    clock = time
     hit *= Math.exp(-dt * 9)
     // A place that opens lets a lot of time go by at once.
     const step = Math.min(dt, 0.05)
+    const isAlone = encore.time >= 0
+    if (isAlone) playSolo(step)
+    // Out of sight for as long as the solo lasts.
+    const isGone = isAlone && encore.time > 0.4
+    halo.visible = !isGone
     jump.speed -= step * 9
     jump.height = Math.max(0, jump.height + jump.speed * step)
     if (!jump.height) jump.speed = jump.speed < -0.6 ? jump.speed * -0.42 : 0
     halo.position.y = 0.112 + jump.height
     halo.rotation.y = jump.height * 3
-    sticks.forEach((pivot, i) => (pivot.rotation.x = 0.16 + lit * 0.25 - hit * (i ? 0.5 : 0.3) + (i ? 0 : 0.05)))
-    kick.scale.y = 1 + hit * 0.015
+    const row = streak.at(time)
+    halo.scale.setScalar(1 + (Math.min(row, ENOUGH) / ENOUGH) * 0.9)
+    // It closes in on the bass drum, and everything starts when it touches it.
+    const closing = isAlone ? Math.min(1, encore.time / COUNT_IN) : 1
+    circle42.visible = isAlone && closing < 1
+    circle42.scale.setScalar(1 + (1 - closing) * 4.6)
+    ;(circle42.material as THREE.MeshBasicMaterial).opacity = 0.2 + closing * 0.8
+    encore.flash *= Math.exp(-step * 3.4)
+    for (const ring of waves) {
+      ring.life -= step * 2.6
+      ring.mesh.visible = ring.life > 0
+      ring.mesh.scale.setScalar(ring.size * (1.9 - Math.max(0, ring.life) * 0.9))
+      ;(ring.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, ring.life) ** 1.5 * 0.85
+    }
+    // Four bars from close up, then the whole hall joins in, then back for the last ones.
+    if (isAlone) {
+      const bar = Math.floor((encore.time / STEP - 16) / 16)
+      if (bar !== encore.bar) {
+        encore.bar = bar
+        if (bar === 4 && standing("stage") === "drums") goTo(null)
+        if (bar === 10 && standing("stage") === null) goTo("drums")
+      }
+    }
+    burst.intensity = lit * encore.flash * 13
+    sticks.forEach((pivot, i) => {
+      const hand = hands[i]
+      if (isAlone) {
+        pivot.position.lerp(hand.goal, 1 - Math.exp(-step * 26))
+        pivot.rotation.y += (Math.PI - pivot.rotation.y) * (1 - Math.exp(-step * 12))
+        hand.strike *= Math.exp(-step * 12)
+        pivot.rotation.x = -0.2 + Math.sin(hand.strike * Math.PI) * -0.75
+      } else {
+        pivot.position.lerp(hand.rest, 1 - Math.exp(-step * 5))
+        pivot.rotation.y += (hand.turn - pivot.rotation.y) * (1 - Math.exp(-step * 5))
+        pivot.rotation.x = 0.16 + lit * 0.25 - hit * (i ? 0.5 : 0.3) + (i ? 0 : 0.05)
+      }
+    })
+    kick.scale.y = 1 + hit * 0.03
     for (const cymbal of cymbals) {
       cymbal.swing *= Math.exp(-dt * 1.2)
       cymbal.pivot.rotation.z = cymbal.lean + Math.sin(time * 9) * cymbal.swing * 0.2 + Math.sin(time * 1.1) * 0.012
@@ -541,17 +662,54 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
   piano.add(box(2.5, 0.72, 0.03, 0.01), { ...lacquer, color: 0x8a4e30 }, [0, 0.46, 0.115])
   for (const x of [-0.14, 0.14]) piano.add(box(0.09, 0.03, 0.24, 0.012), { color: 0xd8ae5a, metalness: 0.95, roughness: 0.25 }, [x, 0.1, 0.2])
   piano.add(box(1.1, 0.04, 0.14, 0.01), lacquer, [0, 1.38, 0.2])
-  const quiet = paint(512, 340, (c) => {
+  const music = document.createElement("canvas")
+  Object.assign(music, { width: 1024, height: 680 })
+  const quiet = new THREE.CanvasTexture(music)
+  quiet.colorSpace = THREE.SRGBColorSpace
+  quiet.anisotropy = 8
+  /** Nothing but rests, or what Satie wrote for whoever plays. */
+  const write = (words: string | null): void => {
+    const c = music.getContext("2d")!
     c.fillStyle = "#f5eedb"
-    c.fillRect(0, 0, 512, 340)
-    c.strokeStyle = "#3a352c"
-    c.lineWidth = 2
-    for (const top of [50, 190]) for (let i = 0; i < 5; i++) c.beginPath(), c.moveTo(24, top + i * 19), c.lineTo(488, top + i * 19), c.stroke()
-    // Nothing but rests.
+    c.fillRect(0, 0, 1024, 680)
     c.fillStyle = "#1c1914"
-    for (const top of [50, 190]) for (const x of [90, 206, 322, 438]) c.fillRect(x - 17, top + 19, 34, 10)
-  })
+    c.strokeStyle = "#3a352c"
+    c.lineWidth = 3
+    const tops = words ? [380, 540] : [100, 380]
+    const gap = words ? 22 : 38
+    for (const top of tops) for (let i = 0; i < 5; i++) c.beginPath(), c.moveTo(48, top + i * gap), c.lineTo(976, top + i * gap), c.stroke()
+    if (!words) for (const top of tops) for (const x of [180, 412, 644, 876]) c.fillRect(x - 34, top + 38, 68, 20)
+    if (words) {
+      const r = createRandom(words.length)
+      for (const top of tops) for (let x = 110; x < 960; x += 34 + r() * 44) {
+        const y = top + Math.floor(r() * 9) * 11
+        c.beginPath()
+        c.ellipse(x, y, 12, 9, -0.35, 0, 7)
+        c.fill()
+        c.fillRect(x + 9, y - 62, 3, 60)
+      }
+      c.font = "500 30px 'Space Grotesk Variable', serif"
+      c.textAlign = "center"
+      c.fillText("ERIK SATIE, GNOSSIENNE N° 1", 512, 70)
+      c.font = "italic 500 86px Georgia, serif"
+      c.fillText(words, 512, 240, 920)
+    }
+    quiet.needsUpdate = true
+  }
+  write(null)
   piano.add(mould(new THREE.PlaneGeometry(0.92, 0.6, 24, 4), (p) => (p.z = Math.abs(p.x) ** 0.7 * 0.05)), { color: 0xffffff, map: quiet, roughness: 0.95, isDoubleSided: true }, [0, 1.71, 0.2], [-0.13, 0, 0])
+  // Two candles that only burn for the music.
+  const wicks = new Fire()
+  const candles = [-1, 1].map((side) => {
+    const wick = new THREE.Group()
+    wick.position.set(side * 1.02, 1.88, 0.36)
+    wick.add(new THREE.Mesh(tongue(0.17, 0.028, side), wicks.matter(side + 3, 0.17)))
+    piano.group.add(wick)
+    return wick
+  })
+  const shine = new THREE.PointLight(0xffa24a, 0, 5, 1.5)
+  shine.position.set(0, 2.05, 0.75)
+  piano.group.add(shine)
   const ivory = piano.matter({ color: 0xf5efdf, roughness: 0.28 })
   const ebony = piano.matter({ color: 0x121013, roughness: 0.25 })
   /** One mesh for each kind of key; a key is an instance that can go down. */
@@ -568,32 +726,79 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
   }
   world.ink(whites, piano.id)
   world.ink(blacks, piano.id)
-  const pressed = new Map<number, number>()
-  let bar = 0
-  piano.touch = () => {
-    const notes = bar % 4 ? [TUNE[bar % TUNE.length]] : [TUNE[bar % TUNE.length], TUNE[bar % TUNE.length] - 12]
-    bar++
-    for (const note of notes) {
-      pressed.set(note, 1)
-      const frequency = 27.5 * 2 ** (note / 12)
-      playTone({ frequency, duration: 2.6, gain: 0.22, type: "triangle" })
-      playTone({ frequency: frequency * 2, duration: 1.3, gain: 0.06 })
-    }
+  const strings = new Strings("/songs/piano.m4a")
+  const score = createScore()
+  /** Seconds each key is still held for, and how far down it is. */
+  const [held, down] = [new Float32Array(88), new Float32Array(88)]
+  const recital = { isOn: false, time: 0, next: 0, word: -1, glow: 0 }
+  const rewind = (isOn: boolean): void => {
+    Object.assign(recital, { isOn, time: isOn ? -1.6 : 0, next: 0, word: -1 })
+    write(null)
   }
-  let idle = 0
+  /** One key, by a finger. */
+  const strikeKey = (key: number): void => {
+    held[key] = 0.22
+    strings.strike(key, 0.62, 1.6)
+  }
+  let wasNear = false
+  const perform = async (): Promise<void> => {
+    rest()
+    if (!isSilenced()) setSound(true)
+    await Promise.race([strings.load(), new Promise((done) => setTimeout(done, 4000))])
+    if (standing("stage") === "piano" && !recital.isOn && !deck.song) rewind(true)
+  }
+  const melody = score.notes.filter(({ key, length }) => key > 43 && length > 0.2)
+  let hummed = 0
+  piano.touch = () => {
+    if (!recital.isOn && standing("stage") !== "piano") strikeKey(melody[hummed++ % melody.length].key)
+  }
+  let slid = -1
+  piano.press = ({ object, instanceId }, isSliding) => {
+    if (instanceId === undefined || standing("stage") !== "piano") return false
+    const key = keys.findIndex(({ mesh, index }) => mesh === object && index === instanceId)
+    if (key < 0) return false
+    if (!isSliding || key !== slid) strikeKey(key)
+    slid = key
+    return true
+  }
   piano.update = (dt, time, lit) => {
-    // A piano that nobody is at still remembers its tune.
-    if (lit > 0.95 && time - idle > 0.86) {
-      idle = time
-      pressed.set(TUNE[Math.floor(time / 0.86) % TUNE.length], 0.75)
+    const step = Math.min(dt, 0.1)
+    // It plays by itself for whoever comes close, and stops when they leave.
+    const isNear = lit > 0.95 && standing("stage") === "piano"
+    if (isNear !== wasNear) {
+      wasNear = isNear
+      if (isNear) void perform()
+      else if (recital.isOn) rewind(false)
     }
-    for (const [note, depth] of pressed) {
-      const { mesh, index, at, depth: length } = keys[note]
-      const next = depth * Math.exp(-dt * 3.4)
-      mesh.setMatrixAt(index, placeAt([at[0], at[1] - next * 0.022, at[2] + next * 0.002], [(next * 0.045) / length, 0, 0]))
+    // Keys never move without their sound: they wait for it.
+    if (recital.isOn && canBeHeard()) recital.time += step
+    while (recital.isOn && recital.next < score.notes.length && score.notes[recital.next].at < recital.time + 0.1) {
+      const { at, length, key, force } = score.notes[recital.next++]
+      held[key] = Math.max(0.05, Math.min(length - 0.1, length * 0.92)) + Math.max(0, at - recital.time)
+      strings.strike(key, force, length, Math.max(0, at - recital.time))
+    }
+    if (recital.isOn) {
+      const word = score.words.findLastIndex(({ at }) => at <= recital.time)
+      if (word !== recital.word) write(score.words[(recital.word = word)]?.text ?? null)
+    }
+    if (recital.time > score.length + 3) {
+      if (recital.isOn) say(t("Satie n’a tracé aucune barre de mesure.\nLe silence commence où il veut.", "Satie drew no bar lines.\nSilence begins wherever it likes."))
+      rewind(false)
+    }
+    recital.glow += (Number(recital.isOn) - recital.glow) * (1 - Math.exp(-step * 1.6))
+    wicks.common.uTime.value = time * 0.55
+    wicks.common.uLit.value = recital.glow * lit
+    for (const wick of candles) wick.visible = recital.glow > 0.02
+    shine.intensity = recital.glow * lit * (3 + Math.sin(time * 9) * 0.2 + Math.sin(time * 5.3) * 0.3)
+    for (let key = 0; key < 88; key++) {
+      const goal = held[key] > 0 ? 1 : 0
+      held[key] = Math.max(0, held[key] - step)
+      if (down[key] === goal) continue
+      down[key] += (goal - down[key]) * (1 - Math.exp(-step * (goal ? 42 : 17)))
+      if (Math.abs(down[key] - goal) < 0.004) down[key] = goal
+      const { mesh, index, at, depth } = keys[key]
+      mesh.setMatrixAt(index, placeAt([at[0], at[1] - down[key] * 0.015, at[2]], [(down[key] * 0.03) / depth, 0, 0]))
       mesh.instanceMatrix.needsUpdate = true
-      if (next < 0.01) pressed.delete(note)
-      else pressed.set(note, next)
     }
   }
   const velvet = { color: 0x7a2430, bump: cloth, roughness: 1 }
@@ -679,7 +884,8 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
 
   const battle = world.thing("battle", { at: [5.05, 0, 0.75], pool: 2.5, reach: 2.5, anchor: [0, 0.02, 1.28], heart: [0, 0.8, 0] })
   battle.add(turned([[0, 0.16], [1.38, 0.16], [1.45, 0.12], [1.45, 0]], 80), { color: 0x34343c, bump: concrete, roughness: 0.5 })
-  battle.add(new THREE.TorusGeometry(1.4, 0.022, 8, 90), { color: 0, emissive: 0x8fb4ff, glow: 2.6 }, [0, 0.165, 0], [Math.PI / 2, 0, 0])
+  const ringGlow = battle.matter({ color: 0, emissive: 0x8fb4ff, glow: 2.6 })
+  battle.add(new THREE.TorusGeometry(1.4, 0.022, 8, 90), ringGlow, [0, 0.165, 0], [Math.PI / 2, 0, 0])
   const net = paint(128, 128, (c) => {
     c.fillStyle = "#8d929b"
     c.fillRect(0, 0, 128, 128)
@@ -719,57 +925,37 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
     playTone({ frequency: round % 2 ? 98 : 73, duration: 0.5, gain: 0.35 })
   }
   battle.update = (_, time, lit) => {
-    glare.intensity = lit * 26
-    // They take turns.
+    const isRound = deck.song === ROUND
+    const voice = isRound ? voiceAt(deck.time) : 0
+    glare.intensity = lit * (isRound ? 14 + voice * 34 : 26)
+    glare.target.position.x += ((isRound ? -0.6 : 0) - glare.target.position.x) * 0.05
+    ringGlow.emissiveIntensity = isRound ? 1 + voice * 4.2 : 2.6
+    // They take turns, except in the third round: one speaks, and the other one hangs its head a little more each time.
     const turn = Math.sin((time * BEAT * Math.PI) / 8)
-    for (const { pivot, side } of mics) pivot.rotation.z = side * (1.02 + lit * Math.max(0, side * turn) * 0.09 * Math.sin(time * BEAT * Math.PI * 2))
+    const tired = isRound ? follow(deck.time, [[16, 0], [44, 0.12], [160, 0.5], [198, 0.75], [204, 0.8], [204.7, 1.55]]) : 0
+    for (const { pivot, side } of mics) {
+      const says = isRound ? (side < 0 ? voice * 1.5 : 0) : Math.max(0, side * turn)
+      pivot.rotation.z = side * (1.02 + lit * says * 0.09 * Math.sin(time * BEAT * Math.PI * 2)) + (side > 0 ? tired * 0.9 : 0)
+    }
   }
 
-  const poster = world.thing("poster", { at: [4.55, 4.35, -4.62], turn: -0.04, pool: 2.6, reach: 2.4, anchor: [0, -1.62, 0.3], heart: [0, 0, 0.2] })
-  const sheets = ["МАСТЯК", "MASTYAK"].map((title) => paint(768, 1060, (c) => {
-    const r = createRandom(33)
-    c.fillStyle = "#e6d9ba"
-    c.fillRect(0, 0, 768, 1060)
-    c.fillStyle = "#b52a1e"
-    c.beginPath()
-    c.arc(384, 470, 300, 0, 7)
-    c.fill()
-    c.fillStyle = "rgba(230,217,186,.9)"
-    for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) c.beginPath(), c.arc(90 + x * 10 + (y % 2) * 5, 170 + y * 10, 3.9 * (y / 60), 0, 7), c.fill()
-    c.fillStyle = "#16141a"
-    c.fillRect(0, 818, 768, 160)
-    c.fillStyle = "#e6d9ba"
-    c.textAlign = "center"
-    c.font = "700 146px 'Space Grotesk Variable', sans-serif"
-    c.fillText(title, 384, 950, 700)
-    c.fillStyle = "#16141a"
-    c.font = "600 50px 'Space Grotesk Variable', sans-serif"
-    c.fillText("140 BPM", 384, 1034)
-    for (let i = 0; i < 260; i++) (c.fillStyle = `rgba(80,50,30,${r() * 0.13})`), c.fillRect(r() * 768, r() * 1060, 3 + r() * 90, 1.6)
-  }))
-  const pasted = poster.matter({ color: 0xffffff, map: sheets[0], roughness: 0.92, isDoubleSided: true })
-  const bill = mould(new THREE.PlaneGeometry(2.05, 2.83, 24, 30), (p) => (p.z = 0.03 + Math.max(0, p.x * 0.9 - p.y - 1.75) ** 1.4 * 0.7 + Math.sin(p.y * 6) * 0.004))
-  poster.add(bill, pasted)
-  world.ink(poster.group.children.at(-1) as THREE.Mesh, poster.id)
-  // Two faces, forehead to forehead.
-  const profile: [number, number][] = [[-0.62, -0.62], [-0.6, -0.3], [-0.42, -0.2], [-0.33, -0.14], [-0.2, -0.17], [-0.1, -0.16], [-0.07, -0.06], [-0.1, -0.01], [-0.06, 0.03], [-0.08, 0.07], [-0.055, 0.12], [-0.02, 0.17], [-0.07, 0.28], [-0.075, 0.36], [0.03, 0.4], [0.02, 0.44], [-0.09, 0.45], [-0.13, 0.58], [-0.28, 0.66], [-0.46, 0.62], [-0.57, 0.48], [-0.6, 0.3], [-0.56, 0.12], [-0.62, 0], [-0.8, -0.14], [-0.92, -0.34], [-0.95, -0.62]]
-  for (const side of [-1, 1]) {
-    const outline = profile.map(([x, y]): [number, number] => [side * (0.05 - x * 0.94) * -1, y * 0.94])
-    poster.add(slab(side < 0 ? outline : outline.slice().reverse(), 0.05, 0.014), { color: side < 0 ? 0x1a1820 : 0x35466e, roughness: 0.85 }, [0, 0.02, 0.045])
-  }
-  for (const [x, y, z] of [[-0.95, 1.38, 0.7], [0.95, 1.38, -0.7], [-0.97, -1.36, -0.7]]) poster.add(box(0.34, 0.1, 0.006, 0.002), { color: 0xb9b3a2, roughness: 0.5 }, [x, y, 0.045], [0, 0, z])
+  const poster = world.thing("poster", { at: [4.75, 4.45, -4.62], turn: -0.04, pool: 2.9, reach: 2.7, anchor: [-0.6, -1.3, 0.3], heart: [0, 0, 0.2] })
+  const bill = mould(new THREE.PlaneGeometry(3.3, 1.86, 40, 24), (p) => (p.z = 0.03 + Math.max(0, p.x * 0.7 - p.y - 1.72) ** 1.4 * 0.7 + Math.sin(p.x * 4) * 0.004))
+  const pasted = poster.add(bill, { color: 0xffffff, map: thumbnail ?? undefined, roughness: 0.85, isDoubleSided: true })
+  pasted.position.y = 0.1
+  poster.add(box(3.46, 2.02, 0.03, 0.01), { color: 0xe9e2d2, roughness: 0.95 }, [0, 0.1, 0])
+  for (const [x, y, z] of [[-1.62, 0.98, 0.7], [1.62, 0.98, -0.7], [-1.62, -0.8, -0.7]]) poster.add(box(0.36, 0.1, 0.006, 0.002), { color: 0xb9b3a2, roughness: 0.5 }, [x, y, 0.05], [0, 0, z])
   const dial = document.createElement("canvas")
   Object.assign(dial, { width: 320, height: 110 })
   const digits = new THREE.CanvasTexture(dial)
   digits.colorSpace = THREE.SRGBColorSpace
-  poster.add(box(1.02, 0.4, 0.14, 0.03), { color: 0x141417, roughness: 0.5 }, [1.62, 1.15, 0.12])
-  poster.add(new THREE.PlaneGeometry(0.92, 0.316), { color: 0, emissive: 0xffffff, emissiveMap: digits, glow: 1.7, isInkless: true }, [1.62, 1.15, 0.195])
+  poster.add(box(1.02, 0.4, 0.14, 0.03), { color: 0x141417, roughness: 0.5 }, [1.18, -1.18, 0.12])
+  poster.add(new THREE.PlaneGeometry(0.92, 0.316), { color: 0, emissive: 0xffffff, emissiveMap: digits, glow: 1.7, isInkless: true }, [1.18, -1.18, 0.195])
   let shown = ""
   poster.update = (_, time, lit) => {
-    const isLatin = time % 7 > 3.5
-    if (pasted.map !== sheets[Number(isLatin)]) pasted.map = sheets[Number(isLatin)]
-    const left = 60 - (Math.floor(time) % 60)
-    const text = `${left === 60 ? "01:00" : `00:${String(left).padStart(2, "0")}`}`
+    // A minute that starts again and again, or what is left of the real round.
+    const left = deck.song === ROUND ? Math.max(0, Math.ceil(ROUND_LENGTH - deck.time)) : 60 - (Math.floor(time) % 60)
+    const text = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`
     if (!lit || text === shown) return
     shown = text
     const c = dial.getContext("2d")!
@@ -847,7 +1033,7 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
 
   // A tape, and what has grown in its bend
 
-  const cassette = world.thing("cassette", { at: [0.72, 0.02, 2.2], turn: -0.14, pool: 1.8, reach: 2.1, anchor: [0, -0.14, 0.4], heart: [0, 0.6, 0.1] })
+  const cassette = world.thing("cassette", { at: [0.72, 0.02, 2.2], turn: -0.14, pool: 1.8, reach: 3.4, anchor: [0, -0.14, 0.4], heart: [0, 0.6, 0.1] })
   const body = new THREE.Group()
   body.position.y = 0.62
   body.rotation.x = -0.24
@@ -899,11 +1085,32 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
   }
   cassette.update = (dt, time, lit) => {
     rush *= Math.exp(-dt * 1.4)
-    for (const reel of reels) reel.rotation.z -= dt * lit * (0.9 + rush * 16)
+    for (const reel of reels) reel.rotation.z -= dt * lit * ((tape.amount > 0.99 ? Number(radio.isPlaying) * 2.4 : 0.9) + rush * 16)
     reader.position.x = Math.sin(time * 0.5) * 0.19
   }
 
-  const daisy = world.thing("daisy", { at: [2.72, 0, 1.75], pool: 1.7, reach: 1.9, anchor: [0.02, -0.1, 0.5], heart: [0, 0.9, 0] })
+  // The radio it goes into
+
+  const radio = createRadio(world, [2.75, 0, 2.05], -0.12)
+  const tape = { goal: 0, amount: 0 }
+  const [here, there, from] = [{ at: body.position.clone(), turn: body.quaternion.clone() }, new THREE.Matrix4(), new THREE.Vector3()]
+  const inside = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), size: new THREE.Vector3() }
+  /** Carries the tape between its place on the floor and the bay. */
+  const carry = (dt: number): void => {
+    if (tape.amount === tape.goal) return
+    tape.amount = tape.goal ? Math.min(1, tape.amount + dt / 1.7) : Math.max(0, tape.amount - dt / 1.7)
+    const u = THREE.MathUtils.smoothstep(tape.amount, 0, 1)
+    cassette.group.updateWorldMatrix(true, false)
+    radio.bay.updateWorldMatrix(true, false)
+    there.copy(cassette.group.matrixWorld).invert().multiply(radio.bay.matrixWorld).decompose(inside.at, inside.turn, inside.size)
+    // Over the top, then in from the front.
+    from.set(0, 0.9, 1.2).applyQuaternion(inside.turn)
+    body.position.lerpVectors(here.at, inside.at, u).addScaledVector(from, Math.sin(u * Math.PI) * (1 - u * 0.35))
+    body.quaternion.slerpQuaternions(here.turn, inside.turn, u)
+    body.scale.setScalar(1 + (radio.scale - 1) * THREE.MathUtils.smoothstep(tape.amount, 0.05, 0.75))
+  }
+
+  const daisy = world.thing("daisy", { at: [7.15, 0, 2.15], pool: 1.7, reach: 1.9, anchor: [0.02, -0.1, 0.5], heart: [0, 0.9, 0] })
   const ribbon = (inside: number, outside: number): THREE.BufferGeometry => mould(new THREE.RingGeometry(inside, outside, 60, 1, Math.PI * 0.08, Math.PI * 0.84), (p) => p.set(p.x, 0.012 + Math.sin(Math.atan2(p.y, p.x) * 7 + inside * 9) * 0.012, 0.92 - p.y))
   for (const [inside, outside] of [[0.52, 0.8], [0.9, 1.18]]) daisy.add(ribbon(inside, outside), { color: 0x3b2417, roughness: 0.16, metalness: 0.35, isDoubleSided: true })
   const stalk = new THREE.Group()
@@ -932,20 +1139,261 @@ void main() { float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
     bloom.rotation.y = Math.sin(time * 0.4) * 0.12
   }
 
+  // Where one can stand
+
+  const spot = (thing: Thing, at: Vec, look: Vec, fov: number, wide: number, closest = 0.55): Spot => {
+    thing.group.updateWorldMatrix(true, false)
+    return { position: new THREE.Vector3(...at).applyMatrix4(thing.group.matrixWorld), target: new THREE.Vector3(...look).applyMatrix4(thing.group.matrixWorld), fov, wide, closest }
+  }
+  const pit: Spot = { position: new THREE.Vector3(-3.7, 2.3, 6.4), target: new THREE.Vector3(-3.35, 2.75, -4), fov: 46, wide: 1.1 }
+  const ringside: Spot = { position: new THREE.Vector3(5.75, 2.5, 6.9), target: new THREE.Vector3(5, 2.15, -2.4), fov: 48, wide: 1.1 }
+  const street: Spot = { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 46, wide: 1.2 }
+  walk(street, 0)
+  const ring: Spot = { position: new THREE.Vector3(0, 1.7, 5), target: new THREE.Vector3(0, 1.6, 0), fov: 40, wide: 0.01 }
+  const atRadio = spot(radio.thing, [0.12, 1.7, 4.75], [0, 1.36, 0], 46, 1.05)
+  const { spots } = world.view
+  for (const key of ["flame", "ticket", "audience", "speaker"]) spots.set(key, pit)
+  for (const key of ["poster", "battle"]) spots.set(key, ringside)
+  spots.set("radio", atRadio)
+  spots.set("cassette", spot(cassette, [0.5, 1.5, 4.2], [0.6, 0.75, 0], 40, 1.05))
+  spots.set("piano", { ...spot(piano, [0.05, 2.25, 3.05], [0, 1.42, 0.3], 42, 1.25, 0.24), detail: spot(piano, [0, 0, 0], [0, 1.03, 0.47], 42, 1).target })
+  spots.set("drums", spot(drums, [-0.3, 2.3, 4.6], [0, 1.15, 0], 42, 1.05))
+  spots.set("city", street)
+  spots.set("ring", ring)
+
+  // What can be played
+
+  const CONCERT = ["flame", "ticket", "audience", "speaker"]
+  const BATTLE = ["poster", "battle", "dictionary"]
+  type Act = "city" | "fire" | "round" | "piano" | "solo"
+  const act = (): Act | null => (encore.time >= 0 ? "solo" : recital.isOn ? "piano" : deck.song === FLAMES ? "fire" : deck.song === ROUND ? "round" : deck.song === UNISON ? "city" : null)
+  /** What stays lit meanwhile. */
+  const KEPT: Record<Act, readonly string[] | null> = { city: ["radio", "cassette"], fire: CONCERT, round: BATTLE, piano: ["piano"], solo: null }
+  const isAt = (...places: string[]): boolean => places.includes(standing("stage") ?? "")
+  const rest = (): void => {
+    deck.stop()
+    if (recital.isOn) rewind(false)
+    fillScreen(false)
+    encore.time = -1
+    radio.isPlaying = false
+    hasLeft = false
+  }
+  world.rest = rest
+  /** Whether the hall has been left for the world of the song. It only happens once each time. */
+  let hasLeft = false
+  let isGathering = false
+  /** Has everybody come for the round, as soon as somebody stands in front of the microphones. Without them, it is played here. */
+  const gather = async (): Promise<void> => {
+    if (isGathering || shows.battle.isReady) return
+    isGathering = true
+    await shows.battle.load().then(() => rehearse(shows.battle.group), () => {})
+    isGathering = false
+  }
+  const waiting = shows.city.cast
+  let paces = 0
+  const play = (song: Song): void => {
+    rest()
+    // Whoever asks for a song wants to hear it.
+    if (!isSoundOn()) setSound(true)
+    if (song === ROUND) void gather()
+    if (song.file) fillScreen(true)
+    deck.load(song)
+    deck.play()
+  }
+  deck.onEnd = () => {
+    if (isAt("city")) goTo("radio")
+    if (radio.isPlaying) say(t("La chanson s’arrête.\nLa respiration, non.", "The song stops.\nThe breathing does not."))
+    if (radio.isPlaying) clack()
+    rest()
+  }
+  const useRadio = async (): Promise<string> => {
+    if (radio.isPlaying) {
+      clack()
+      rest()
+      if (isAt("city")) goTo("radio")
+      return ""
+    }
+    if (!tape.goal) {
+      clack()
+      goTo("radio")
+      radio.lid = 0.001
+      tape.goal = 1
+      return ""
+    }
+    if (tape.amount < 1) return ""
+    clunk()
+    goTo("radio")
+    play(UNISON)
+    roll()
+    radio.isPlaying = true
+    return ""
+  }
+  radio.thing.press = ({ object }, isSliding) => {
+    if (object !== radio.playKey || !isAt("radio") || !tape.goal) return false
+    if (!isSliding) void useRadio()
+    return true
+  }
+  const songAction = (song: Song, near: string[], label: string): Action => ({
+    near,
+    isOn: () => deck.song === song,
+    text: () => (deck.song === song ? t("Arrêter", "Stop") : label),
+    act: async () => {
+      if (deck.song !== song) return play(song), ""
+      rest()
+      return ""
+    },
+  })
+  world.actions = [
+    {
+      near: ["radio", "cassette", "city"],
+      isOn: () => radio.isPlaying,
+      text: () => (radio.thing.lit < 0.9 || cassette.lit < 0.9 ? "" : radio.isPlaying ? t("Arrêter", "Stop") : tape.goal ? t("Lecture", "Play") : t("Mettre la cassette", "Put the tape in")),
+      act: useRadio,
+    },
+    songAction(FLAMES, ["flame", "ticket", "audience", "speaker"], t("Écouter « Prostitution »", "Listen to “Prostitution”")),
+    songAction(ROUND, ["poster", "battle", "ring"], t("Lancer le round 3", "Start round 3")),
+    {
+      near: ["piano"],
+      isOn: () => recital.isOn,
+      text: () => (recital.isOn ? t("Arrêter", "Stop") : t("Le laisser jouer", "Let it play")),
+      act: async () => {
+        if (recital.isOn) return rest(), ""
+        setSound(true)
+        await perform()
+        return ""
+      },
+    },
+  ]
+  world.lends = (key) => {
+    const now = act()
+    // Before the solo, everybody holds their breath.
+    const kept = now === "solo" && encore.time < COUNT_IN ? ["drums"] : now && KEPT[now]
+    return kept && !kept.includes(key) ? false : null
+  }
+
   // The more that has been named, the more of the hall there is to see
 
+  world.scene.add(shows.city.group)
+  shows.pyre.group.position.copy(flame.group.position)
+  shows.storm.group.position.set(5.05, 0, 0.4)
+  world.scene.add(shows.pyre.group, shows.storm.group, shows.battle.group)
+  const MOODS: Record<Act | "none" | "dark", { key: number; ember: number; frost: number; haze: number; hall: number }> = {
+    none: { key: 1, ember: 1, frost: 1, haze: 1, hall: 1 },
+    dark: { key: 0.03, ember: 0, frost: 0, haze: 0, hall: 0.15 },
+    city: { key: 0.24, ember: 0, frost: 0.2, haze: 0, hall: 0 },
+    fire: { key: 0.14, ember: 1.5, frost: 0, haze: 1.5, hall: 1.2 },
+    round: { key: 0.24, ember: 0, frost: 1.25, haze: 1.2, hall: 0.9 },
+    piano: { key: 0.3, ember: 0.16, frost: 0.2, haze: 0.1, hall: 0.35 },
+    solo: { key: 0.7, ember: 0.7, frost: 1.2, haze: 1.7, hall: 1.1 },
+  }
+  const mood = { ...MOODS.none }
+  const amounts = { city: 0, fire: 0, storm: 0, battle: 0 }
   let show = 0
+  let lastSeen = 0
+  let lastHeard = 0
+  let isWaiting = true
+  /** The lights go out before the round, and once more after it. */
+  let blackout = 0
+  const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches
   world.update = (dt, time) => {
+    const step = Math.min(dt, 0.1)
+    const now = act()
+    world.isShowing = now !== null
+    const isDark = now === "solo" && encore.time < COUNT_IN
+    const isStaged = now === "round" && hasLeft
+    const goal = MOODS[isDark ? "dark" : isStaged ? "city" : (now ?? "none")]
+    for (const part of Object.keys(mood) as (keyof typeof mood)[]) mood[part] += (goal[part] - mood[part]) * (1 - Math.exp(-step * (now === "solo" ? 9 : 1.6)))
+    key.intensity = 105 * mood.key
+    ember.intensity = 74 * mood.ember
+    frost.intensity = 84 * mood.frost
     let sum = 0
-    for (const { lit } of world.things.values()) sum += lit
+    for (const thing of world.things.values()) sum += thing.lit
     show += (sum / world.things.size - show) * (1 - Math.exp(-dt * 1.5))
-    world.common.uEverywhere.value = 0.035 + show * 0.34
-    for (const { glow, group, lean, pace } of haze) {
-      glow.value = 0.1 + show * 0.75
-      group.rotation.z = lean + Math.sin(time * pace) * 0.2 * (0.3 + show)
+    world.common.uEverywhere.value = (0.035 + show * 0.34) * mood.hall
+    const isLoud = now === "solo" || now === "fire"
+    cheer += (Number(isLoud) - cheer) * (1 - Math.exp(-step * 2))
+    for (const { glow, group, lean, pace, side } of haze) {
+      const isTheirs = now === "fire" ? side < 0 : now === "round" ? side > 0 : true
+      glow.value = (0.1 + show * 0.75) * mood.haze * (isTheirs ? 1 : 0.05)
+      group.rotation.z = lean + Math.sin(time * pace * (isLoud ? 3 : 1)) * 0.2 * (0.3 + show) * (isLoud ? 1.5 : 1)
     }
+
+    carry(step)
+    const isOpen = tape.goal > 0 && tape.amount < 1
+    const wasOpen = radio.lid > 0.5
+    radio.lid += (Number(isOpen) - radio.lid) * (1 - Math.exp(-step * 9))
+    if (wasOpen && radio.lid <= 0.5) clunk()
+    radio.key += (Number(radio.isPlaying) - radio.key) * (1 - Math.exp(-step * 30))
+    const at = deck.song === UNISON ? deck.time : 0
+    // It leaves the radio when the real one opens in the sky.
+    const hologram = radio.isPlaying ? follow(at, [[40, 1], [43.5, 0], [129, 0], [133, 1]]) : 0
+    radio.hologram += (hologram - radio.hologram) * (1 - Math.exp(-step * 1.7))
+    if (now === "city" && at > 4.6 && !hasLeft) {
+      hasLeft = true
+      goTo("city")
+    }
+    // Whoever steps back lets go of the song. From the city, the way back goes past the radio.
+    if (now === "city" && !isAt("radio", "city")) {
+      const wasThere = hasLeft
+      clack()
+      rest()
+      if (wasThere) goTo("radio")
+    }
+    if (isWaiting && isAt("poster", "battle")) {
+      isWaiting = false
+      void gather()
+    }
+    const isStarting = now === "round" && shows.battle.isReady && !hasLeft && deck.time > 0
+    blackout = Math.min(1, Math.max(0, blackout + step * (isStarting ? 2.2 : -1.6)))
+    if (isStarting && blackout === 1) {
+      hasLeft = true
+      amounts.battle = 1
+      goTo("ring", true)
+    } else if (isStaged !== isAt("ring")) {
+      if (isStaged) rest()
+      blackout = 1
+      amounts.battle = 0
+      goTo("poster", true)
+    }
+    world.veil = blackout
+    // Once the tape is in, nothing moves here: a good time to get the city ready, piece by piece.
+    if (tape.goal && tape.amount >= 1 && waiting.length && ++paces % 3 === 0) rehearse(waiting.shift()!)
+    walk(street, at)
+    const wanted = { city: now === "city" && at > 3.2, fire: now === "fire" || (now === "solo" && encore.time > COUNT_IN), storm: now === "round" && !hasLeft, battle: now === "round" && hasLeft }
+    for (const part of Object.keys(amounts) as (keyof typeof amounts)[]) amounts[part] += (Number(wanted[part]) - amounts[part]) * (1 - Math.exp(-step * (wanted[part] ? 1.3 : 2.6)))
+    for (const part of ["city", "battle"] as const) if (amounts[part] < 0.004 && !wanted[part]) amounts[part] = 0
+    for (const object of hall) object.visible = Math.max(amounts.city, amounts.battle) < 0.02
+    if (amounts.battle >= 0.02) for (const thing of world.things.values()) thing.group.visible = false
+    // The one it comes from is forgotten, for as long as its world lasts.
+    if (amounts.city > 0.5 && at > 45 && at < 129) radio.thing.group.visible = cassette.group.visible = false
+    // Once it is over, the last picture fades away.
+    if (at) lastSeen = at
+    shows.city.update(lastSeen, time, amounts.city, deck.bass, isCalm)
+    shows.pyre.update(now === "solo" ? encore.time : deck.time, time, step, amounts.fire * flame.lit)
+    blaze.intensity += shows.pyre.heat * (now === "solo" ? 14 : 46)
+    if (deck.song === ROUND && deck.time) lastHeard = deck.time
+    shows.battle.update(lastHeard, time, step, amounts.battle)
+    if (amounts.battle) shows.battle.walk(ring, lastHeard)
+    shows.storm.update(time, amounts.storm * (deck.song === ROUND ? stormAt(deck.time) : 0), isCalm)
+    frost.intensity += shows.storm.flash * 260
+  }
+  // A lamp that comes or goes has every surface compiled again. These all stay, and only fade.
+  for (const { group } of world.things.values()) {
+    const lamps: THREE.Light[] = []
+    group.traverse((object) => void (object instanceof THREE.Light && lamps.push(object)))
+    group.updateWorldMatrix(true, true)
+    for (const lamp of lamps) world.scene.attach(lamp)
   }
   return world
 }
 
-export const place: PlaceModule = { names, line: t("À gauche, un concert. À droite, une battle.\nEntre les deux, vos oreilles.", "On the left, a concert. On the right, a battle.\nIn between, your ears."), build }
+let thumbnail: THREE.Texture | null = null
+/** The picture of the round. Without it, the poster stays blank. */
+async function load(): Promise<void> {
+  thumbnail ??= await new THREE.TextureLoader().loadAsync("/songs/round-3.webp").catch(() => null)
+  if (!thumbnail) return
+  thumbnail.colorSpace = THREE.SRGBColorSpace
+  thumbnail.anisotropy = 8
+}
+
+export const place: PlaceModule = { names, line: t("À gauche, un concert. À droite, une battle.\nEntre les deux, vos oreilles.", "On the left, a concert. On the right, a battle.\nIn between, your ears."), load, build }
