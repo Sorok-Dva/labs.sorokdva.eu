@@ -276,9 +276,9 @@ const paintEarth: Painter = (context) => {
   }
 }
 
-function paintBall(context: CanvasRenderingContext2D, x: number, radius: number): void {
+function paintBall(context: CanvasRenderingContext2D, x: number, radius: number, y = 0): void {
   context.beginPath()
-  context.arc(x, 0, radius, 0, TAU)
+  context.arc(x, y, radius, 0, TAU)
   context.save()
   context.fillStyle = context.strokeStyle
   context.fill()
@@ -311,6 +311,55 @@ const paintSun: Painter = (context, line) => {
   }
 }
 
+/** Something at the end of a long way: `radius` is a share of the way, never too small to be seen. */
+const paintWorld = (radius: number, rings = 0): Painter => (context, line) => {
+  const wide = Math.max(radius, line * 7)
+  context.save()
+  context.setLineDash([line * 2, line * 5])
+  trace(context, 1, (i) => [i, 0], false)
+  context.stroke()
+  context.restore()
+  paintBall(context, 1, wide)
+  if (!rings) return
+  context.beginPath()
+  context.ellipse(1, 0, wide * rings, wide * rings * 0.3, -0.35, 0, TAU)
+  context.stroke()
+}
+
+/** A crowd of dots around the end of the way. */
+const paintSwarm = (seed: number, count: number, wide: number, high: number): Painter => (context, line) => {
+  const random = createRandom(seed)
+  for (let i = 0; i < count; i++) {
+    const [angle, far] = [random() * TAU, Math.sqrt(random())]
+    paintBall(context, 1 + Math.cos(angle) * far * wide, line * (0.8 + random() * 2.2), Math.sin(angle) * far * high)
+  }
+}
+
+const paintSpiral = (x: number, radius: number): Painter => (context) => {
+  for (const turn of [0, Math.PI]) {
+    trace(context, 70, (i) => {
+      const [far, angle] = [(i / 70) * radius, Math.log(i / 70 + 0.05) * 3 + turn]
+      return [x + Math.cos(angle) * far, Math.sin(angle) * far * 0.42]
+    }, false)
+    context.stroke()
+  }
+  paintBall(context, x, radius * 0.07)
+}
+
+/** Threads that meet in knots, as galaxies do. */
+const paintWeb: Painter = (context, line, reach) => {
+  const random = createRandom(7)
+  const knots = Array.from({ length: 46 }, (): [number, number] => [random() * 1.4 - 0.2, (random() - 0.5) * 2 * Math.min(reach, 0.5)])
+  knots.forEach(([x, y], i) => {
+    paintBall(context, x, line * 2, y)
+    const near = knots.slice(i + 1).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y)).slice(0, 2)
+    for (const [toX, toY] of near) {
+      trace(context, 1, (step) => (step ? [toX, toY] : [x, y]), false)
+      context.stroke()
+    }
+  })
+}
+
 export const PAINTERS: Record<LandmarkId, Painter> = {
   atom: standing(paintAtom, -0.5),
   dna: paintDna,
@@ -328,4 +377,22 @@ export const PAINTERS: Record<LandmarkId, Painter> = {
   earth: paintEarth,
   moon: paintMoon,
   sun: paintSun,
+  venus: paintWorld(0.00015),
+  mercury: paintWorld(0.00003),
+  mars: paintWorld(0.00001),
+  asteroids: paintSwarm(27, 60, 0.12, 0.34),
+  jupiter: paintWorld(0.02),
+  saturn: paintWorld(0.016, 2.2),
+  uranus: paintWorld(0.011),
+  neptune: paintWorld(0.011),
+  kuiper: paintSwarm(44, 90, 0.16, 0.38),
+  voyager: paintWorld(0.000001),
+  star: paintWorld(0.008),
+  nebula: paintSwarm(16, 130, 0.09, 0.09),
+  galaxy: paintSpiral(0.5, 0.5),
+  andromeda: paintSpiral(1, 0.044),
+  group: paintSwarm(54, 40, 0.5, 0.3),
+  virgo: paintSwarm(87, 120, 0.13, 0.13),
+  laniakea: paintWeb,
+  web: paintWeb,
 }

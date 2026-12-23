@@ -74,7 +74,7 @@ Le fragment du lien partagé contient la clé et ses histoires, les coordonnées
 
 ## Microcosm : le bestiaire
 
-Les espèces d'une goutte sont sans fin et leurs noms tirés au sort. Le bestiaire les range dans 42 cases : six modes de vie (lumière, crépuscule ou ombre, brouteuse ou chasseuse) et sept silhouettes. `kindOf` (`src/experiences/microcosm/kinds.ts`) donne sa case à chaque génome. Les pages restent dans le navigateur du visiteur (`localStorage`, `labs:bestiary`). Le bestiaire n'aide jamais : une espèce inconnue n'est qu'une ombre, et les façons de la rencontrer sont dans [SPOILERS.md](SPOILERS.md).
+Les espèces d'une goutte sont sans fin et leurs noms tirés au sort. Le bestiaire les range dans 42 cases : six modes de vie (lumière, crépuscule ou ombre, brouteuse ou chasseuse) et sept silhouettes. `kindOf` (`src/experiences/microcosm/kinds.ts`) donne sa case à chaque génome. Les pages restent dans le navigateur du visiteur (`localStorage`, `labs:bestiary`). Le bestiaire n'aide jamais : une espèce inconnue n'est qu'une ombre, et rien n'explique comment la rencontrer.
 
 Les raretés affichées viennent de gouttes simulées. À remesurer après tout changement des règles de vie dans `world.ts` :
 
@@ -96,9 +96,9 @@ node tools/draw_previews.mjs http://localhost:5173            # toutes les pages
 node tools/draw_previews.mjs http://localhost:5173 microcosm  # une seule
 ```
 
-## L'énigme et les surprises
+## Les secrets
 
-Tout est expliqué dans [SPOILERS.md](SPOILERS.md). Mieux vaut avoir ouvert le tiroir « Vrai » avant de le lire.
+Le site en cache quelques-uns. Il dit qu'ils existent, jamais comment les trouver, et ce dépôt non plus.
 
 ## Personne : 1 résultat, le monde dans le noir
 
@@ -111,7 +111,6 @@ Quinze lieux en 3D, chacun vu de l'intérieur d'une chose de la pièce ou d'un a
 | `kit.ts` | De quoi construire : `World`, `Thing`, formes et matières |
 | `stage.ts` | Le rendu : contours à l'encre, lumière qui part du cœur des choses, halo |
 | `journey.ts`, `worlds.ts` | Le zoom d'un lieu à l'autre, et l'image de chaque lieu dans sa porte |
-| `letter.ts` | La lettre d'août 2018, mot pour mot : on n'y corrige que l'orthographe |
 | `ambience.ts` | La musique du lieu où l’on est, si le son est activé |
 | `dust.ts` | La poussière, qui flotte autrement là où il y a quelque chose |
 | `chase.ts`, `eyes.ts` | La poursuite |
@@ -119,9 +118,9 @@ Quinze lieux en 3D, chacun vu de l'intérieur d'une chose de la pièce ou d'un a
 
 **Ajouter une chose** : une ligne `name("clé", t("mots français", "english words"), t("phrase", "sentence"))` dans `names`, puis `world.thing("clé", { at, pool, reach, anchor, heart })` dans `build`. Le premier mot est celui qui s'affiche une fois la chose trouvée. `door` en fait une entrée vers un autre lieu, `isVague` la retire de la poussière, `isSecret` la cache aussi du plan, `isGiven` la montre dès l’entrée. Une `door` avec `needs: "clé"` reste fermée tant que cette autre chose du même lieu n’est pas trouvée. Les noms ne s’affichent qu’au survol (au premier toucher sur un téléphone).
 
-**S’approcher dans un lieu** : `world.view.closer` donne une suite de points de vue, du plus loin au plus près. La molette les parcourt, et on tourne librement autour. `floor` empêche de passer sous le sol. `world.music` donne sa musique au lieu, et `load` va chercher ses fichiers lourds seulement pour qui y entre. `reached` dit à quelle proximité chaque point de vue est atteint, de 0 à 1. `world.actions` ajoute des boutons, visibles de près. L’allod d’Ehdia (`places/haven.ts`) se sert de tout cela.
+**S’approcher dans un lieu** : `world.view.closer` donne une suite de points de vue, du plus loin au plus près. La molette les parcourt, et on tourne librement autour. `floor` empêche de passer sous le sol. `world.music` donne sa musique au lieu, et `load` va chercher ses fichiers lourds seulement pour qui y entre. `reached` dit à quelle proximité chaque point de vue est atteint, de 0 à 1. `world.actions` ajoute des boutons, visibles de près.
 
-**Ehdia bouge** : `places/avatar.ts` l’habille, la fait marcher et s’asseoir, `places/sparks.ts` rejoue les effets de particules du jeu. Sa tenue bleue, son familier et le trône ne se téléchargent qu’à son approche. Les fichiers `.pack` sont des modèles GLB compressés avec gzip (`gzip -9`), que `places/packs.ts` décompresse dans le navigateur.
+**Les fichiers `.pack`** sont des modèles GLB compressés avec gzip (`gzip -9`), que `places/packs.ts` décompresse dans le navigateur.
 
 **Rien ne se montre avant d'être nommé** : ni silhouette, ni nombre de lettres. La poussière dit où, jamais quoi. Un décor (`world.set`) ne doit donc pas trahir la forme d'une chose encore cachée.
 
@@ -133,9 +132,20 @@ Une adresse (`#/picture/island`) est faite des clés des portes. En renommer une
 
 Les modèles et décors de `public/allods/` viennent d'[Allodex](https://allodex.eu). Allods Online et ses images appartiennent à leurs ayants droit, ces fichiers ne sont donc pas réutilisables ailleurs.
 
-## Votre écran est un moteur : les images de la NASA
+## Votre écran est un moteur : des atomes au commencement
 
-`src/experiences/ecran-moteur/world` contient le monde en 3D, presque entièrement calculé. Seules la Terre, la Lune et la France viennent d'images et de relevés, réduits et hébergés ici : [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) et [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) (NASA Earth Observatory), [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (NASA's Scientific Visualization Studio), le relief de [NOAA NCEI](https://www.ncei.noaa.gov) (exagéré dix fois environ) et le contour de [Natural Earth](https://www.naturalearthdata.com), tous dans le domaine public. Sans WebGL, l'expérience retombe sur un dessin en 2D.
+`src/experiences/ecran-moteur/world` contient le monde en 3D, presque entièrement calculé. Jusqu'au grain de sable, les choses sont agrandies et rapetissent vers le départ. À partir de la fourmi (`TRUE_SCALE`), plus rien ne change de taille : l'écran traverse une rue (`street.ts`), survole Paris (`town.ts`), puis tout le reste (`heaven.ts`), jusqu'à la toile cosmique. Ensuite c'est le regard qui continue, et qui remonte le temps (`rewind.ts`).
+
+- `thrust.ts` a les distances et la poussée, `expansion.ts` l'Univers qui grandit (mesures du satellite Planck), `atlas.ts` la taille des astres et le rythme du voyage.
+- Trois libertés, dites aussi dans la notice : les astres sont alignés sur la route, l'écran passe tout près d'eux, et le temps accélère entre deux.
+- Le ciel lointain ne tient pas dans une seule scène : chaque chose est placée par rapport à l'œil, puis ramenée à une distance que la carte graphique sait mesurer.
+
+Images et relevés, réduits et hébergés ici :
+
+- [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) et [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) (NASA Earth Observatory), [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) et [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (NASA's Scientific Visualization Studio, d'après ESA/Gaia/DPAC), le relief de [NOAA NCEI](https://www.ncei.noaa.gov) (exagéré dix fois environ) et le contour de [Natural Earth](https://www.naturalearthdata.com), dans le domaine public.
+- Mercure, Vénus, Mars, Jupiter, Saturne et ses anneaux, Neptune, les nuages et l'Europe vue de haut : [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recadrés, réduits et recolorés.
+
+Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les galaxies et la toile cosmique sont calculés : ils ressemblent aux vrais, ce ne sont pas des photos. Sans WebGL, l'expérience retombe sur un dessin en 2D.
 
 ## Lettres muettes : la prononciation
 

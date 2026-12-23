@@ -49,7 +49,8 @@ test("a phone pushed by its own light needs hours for one metre", () => {
   assert.equal(lastCrossed(0), null)
   assert.equal(lastCrossed(1e-7)?.id, "virus")
   assert.equal(nextToCross(1e-7)?.id, "bacterium")
-  assert.equal(nextToCross(sizeOf("sun")), null)
+  assert.equal(nextToCross(sizeOf("sun"))?.id, "mars", "the way goes on after the Sun")
+  assert.equal(nextToCross(sizeOf("web")), null)
 })
 
 test("whatever the device, a year of light goes from one town to another, and the Moon is a lifetime away", () => {
@@ -61,13 +62,13 @@ test("whatever the device, a year of light goes from one town to another, and th
   }
 })
 
-test("holding the button leads to the Moon in half a minute, and stays exact on the way", () => {
+test("holding the button leads to the Moon in about a minute, and stays exact on the way", () => {
   const voyage = new Voyage()
   const acceleration = fullAcceleration("phone")
   const stops: Stop[] = []
   const crossed: string[] = []
   let frames = 0
-  while (!stops.includes("moon") && frames < 60 * 60) {
+  while (!stops.includes("moon") && frames < 60 * 120) {
     const step = voyage.advance(1 / 60, acceleration, true)
     if (step.crossed) crossed.push(step.crossed.id)
     if (step.stop) stops.push(step.stop)
@@ -81,7 +82,7 @@ test("holding the button leads to the Moon in half a minute, and stays exact on 
   assert.deepEqual(stops, ["year", "moon"])
   assert.equal(new Set(crossed).size, crossed.length)
   assert.equal(crossed.at(-1), "moon")
-  assert.ok(frames > 20 * 60 && frames < 40 * 60, `${frames / 60} seconds`)
+  assert.ok(frames > 40 * 60 && frames < 80 * 60, `${frames / 60} seconds`)
   assert.ok(Math.abs(voyage.elapsed / timeToCover(sizeOf("moon"), acceleration) - 1) < 1e-9)
 })
 

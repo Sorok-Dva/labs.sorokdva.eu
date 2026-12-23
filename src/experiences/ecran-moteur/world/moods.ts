@@ -38,8 +38,8 @@ function mood([sky, haze, veil, key, rim, dust]: Shade, [density, keyPower, rimP
 /** Before it is let go: nothing around but the night. */
 export const SPACE = mood(["#010205", "#03050c", "#121b48", "#cdd8ff", "#6f8fe8", "#c9d4ff"], [0.006, 0.9, 3, 0.2, 0.7, 1.6, 0.25, 0.5, 0.2, 1])
 
-/** From the probabilities of the atom to the emptiness between planets, each size has its own weather. */
-export const MOODS: Record<LandmarkId, Mood> = {
+/** From the probabilities of the atom to the grass of an ant, each size has its own weather. */
+const MOODS: Partial<Record<LandmarkId, Mood>> = {
   atom: mood(["#070318", "#1b0b46", "#5a2bd8", "#c3b0ff", "#52c8ff", "#a88cff"], [0.03, 0.8, 2.4, 0.5, 0.5, 0.35, 1, 0.5, 0.35, 1.05]),
   dna: mood(["#030a1c", "#072a4a", "#1583c9", "#d9ecff", "#46d4ff", "#8fdcff"], [0.032, 1.5, 3.2, 0.5, 0.6, 0.15, 0.9, 0.6, 0.6, 1.05]),
   virus: mood(["#12030a", "#4a0a1e", "#c22348", "#ffe0d2", "#ff5d7c", "#ff9a92"], [0.034, 1.7, 3.6, 0.45, 0.5, 0.05, 0.9, 0.8, 1.6, 1.05]),
@@ -47,22 +47,13 @@ export const MOODS: Record<LandmarkId, Mood> = {
   hair: mood(["#150a04", "#4a2409", "#d98a2c", "#ffe6c2", "#ffab4d", "#ffd79a"], [0.032, 1.9, 4, 0.4, 0.5, 0, 0.8, 0.9, 2.2, 1]),
   sand: mood(["#140b06", "#50290f", "#e09a4a", "#fff0d8", "#ffbc6b", "#ffe0ac"], [0.03, 1.9, 4, 0.4, 0.9, 0.05, 0.8, 0.8, 1.8, 1]),
   ant: mood(["#0b1006", "#2c3a12", "#94a83a", "#fff6d6", "#e9ff9c", "#f2ffb8"], [0.03, 2, 4.2, 0.4, 0.9, 0.08, 0.7, 0.7, 1.8, 1]),
-  coin: mood(["#0a0b10", "#26221c", "#8a7040", "#fff3dc", "#ffd48a", "#ffe9bd"], [0.026, 1.8, 3.6, 0.35, 1.25, 0.15, 0.5, 0.5, 1.4, 1]),
-  guitar: mood(["#0c0709", "#3a1d12", "#b0592a", "#ffdcb0", "#ff9d5c", "#ffd2a0"], [0.026, 2, 3.6, 0.35, 0.9, 0.2, 0.5, 0.45, 1.2, 1]),
-  bus: mood(["#050a1a", "#152748", "#3f6fc4", "#c4d8ff", "#ffb46a", "#ffd9a8"], [0.028, 1.3, 2.8, 0.4, 0.9, 0.5, 0.5, 0.4, 1, 1.05]),
-  tower: mood(["#040817", "#14213f", "#4060a8", "#b9ccff", "#ffa860", "#ffd0a0"], [0.024, 1.4, 3.2, 0.35, 0.8, 0.8, 0.4, 0.35, 0.8, 1.05]),
-  paris: mood(["#03050f", "#101a34", "#32508f", "#a9c0ff", "#ff9c52", "#ffc68c"], [0.017, 1.1, 1.8, 0.35, 0.6, 1, 0.25, 0.3, 0.5, 1.05]),
-  france: mood(["#02030a", "#080f22", "#1d3a78", "#b6ccff", "#6f9dff", "#bcd0ff"], [0.0085, 1.5, 2.4, 0.3, 0.5, 1.1, 0.14, 0.25, 0.3, 1.1]),
-  earth: mood(["#010208", "#040814", "#15295c", "#fff6ea", "#8ab4ff", "#c8d8ff"], [0.0022, 2.6, 1.2, 0.12, 0.4, 1.3, 0.1, 0.22, 0.2, 1.05]),
-  moon: mood(["#010206", "#03050d", "#1b2140", "#fff8ee", "#9fb6ff", "#dfe6ff"], [0.0011, 3, 0.8, 0.08, 0.4, 1.4, 0.1, 0.22, 0.2, 1.05]),
-  sun: mood(["#050204", "#100604", "#5a2208", "#ffdfb4", "#ff9a48", "#ffc890"], [0.0006, 1.6, 1.6, 0.12, 0.5, 1.1, 0.16, 0.25, 0.3, 1]),
 }
 
 const COLORS = ["sky", "haze", "veil", "key", "rim", "dust"] as const
 const LEVELS = ["density", "keyPower", "rimPower", "ambient", "gloss", "stars", "grains", "grain", "blur", "exposure"] as const
 
 /** Things give their light a little before they are crossed. */
-const STATIONS = LANDMARKS.map(({ id, size }) => ({ at: Math.log10(size) - 0.3, mood: MOODS[id] }))
+const STATIONS = LANDMARKS.flatMap(({ id, size }) => (MOODS[id] ? [{ at: Math.log10(size) - 0.3, mood: MOODS[id] }] : []))
 
 export const blankMood = (): Mood => mood(["#000000", "#000000", "#000000", "#000000", "#000000", "#000000"], new Array<number>(10).fill(0))
 
@@ -91,4 +82,57 @@ function copy(source: Mood): Mood {
   for (const name of COLORS) spare[name].copy(source[name])
   for (const name of LEVELS) spare[name] = source[name]
   return spare
+}
+
+/** What lights the device once it is among things of their own size. */
+export interface Shine {
+  key: THREE.Color
+  rim: THREE.Color
+  /** From above and from below. */
+  over: THREE.Color
+  under: THREE.Color
+  keyPower: number
+  rimPower: number
+  ambient: number
+  gloss: number
+  exposure: number
+}
+
+const shine = ([key, rim, over, under]: [Hex, Hex, Hex, Hex], [keyPower, rimPower, ambient, gloss, exposure]: number[]): Shine => ({ key: new THREE.Color(key), rim: new THREE.Color(rim), over: new THREE.Color(over), under: new THREE.Color(under), keyPower, rimPower, ambient, gloss, exposure })
+
+/** By order of magnitude: the street and its lamps, the night over the town, the Sun, then stars, then nothing much. */
+const SHINES: readonly (readonly [at: number, shine: Shine])[] = [
+  [-2.9, shine(["#ffd8a4", "#a9bcff", "#4a5478", "#3a2a1a"], [2.2, 3, 0.7, 0.5, 0.5])],
+  [-2, shine(["#ffd8a4", "#a9bcff", "#4a5478", "#3a2a1a"], [2.2, 3, 0.7, 0.5, 0.5])],
+  [-0.8, shine(["#ffd8a4", "#a9bcff", "#4a5478", "#3a2a1a"], [2.4, 3, 0.8, 0.6, 1])],
+  [1.5, shine(["#ffd0a0", "#a9bcff", "#46527a", "#5a3a1c"], [2, 3, 0.9, 0.6, 1])],
+  [3, shine(["#c8d4ff", "#ffb074", "#3a4672", "#7a4218"], [1.7, 2.2, 0.9, 0.6, 1])],
+  [4.7, shine(["#ffd9b4", "#8fb4ff", "#2c3a66", "#5a3818"], [2.2, 2, 0.6, 0.6, 1])],
+  [6, shine(["#ffe9d0", "#7fb0ff", "#141c30", "#28508c"], [3.2, 2, 0.9, 0.7, 1])],
+  [8, shine(["#fff4e6", "#7fa0ff", "#10131c", "#16233c"], [3.4, 1.2, 0.5, 0.7, 1])],
+  [13, shine(["#fff4e6", "#7f98ff", "#10131c", "#0c0e16"], [2.6, 1.4, 0.5, 0.6, 1])],
+  [17, shine(["#cddcff", "#ffb8a0", "#1a2034", "#22141c"], [1.2, 1.6, 0.7, 0.5, 1])],
+  [19.5, shine(["#ffdcb4", "#8fb0ff", "#1c2238", "#2a1e16"], [1.2, 1.8, 0.8, 0.5, 1])],
+  [23, shine(["#d4dcff", "#a08cff", "#1a1c34", "#181424"], [0.9, 1.6, 0.7, 0.45, 1])],
+]
+/** On the way back to the beginning, all the light comes from the first one. */
+const DAWN: readonly (readonly [at: number, shine: Shine])[] = [
+  [0, SHINES.at(-1)![1]],
+  [2.4, shine(["#8c9cff", "#6070c0", "#0a0a12", "#0a0a12"], [0.35, 0.8, 0.4, 0.3, 1])],
+  [4, shine(["#ffb070", "#ff8a48", "#8a3c14", "#6a2c10"], [1.6, 2.2, 1.4, 0.4, 1])],
+  [5.5, shine(["#ffe2b8", "#ffc98c", "#b07a48", "#8a5a34"], [2, 2.4, 1.8, 0.4, 1])],
+  [7, shine(["#e8eeff", "#dfe6ff", "#8890b4", "#70789c"], [2, 2.4, 1.8, 0.4, 1])],
+  [9, shine(["#f2f0ff", "#c8d0ff", "#1c1c28", "#14141c"], [1.6, 2.4, 0.6, 0.4, 1])],
+]
+
+const lit = shine(["#000000", "#000000", "#000000", "#000000"], [0, 0, 0, 0, 0])
+export function readShine(exponent: number, rewind: number): Shine {
+  const [table, at] = rewind > 0 ? [DAWN, rewind] : [SHINES, exponent]
+  const found = table.findIndex(([x]) => x > at)
+  const next = found < 0 ? table.length - 1 : Math.max(1, found)
+  const [[x0, a], [x1, b]] = [table[next - 1], table[next]]
+  const amount = smoothstep(x0, x1, at)
+  for (const name of ["key", "rim", "over", "under"] as const) lit[name].lerpColors(a[name], b[name], amount)
+  for (const name of ["keyPower", "rimPower", "ambient", "gloss", "exposure"] as const) lit[name] = lerp(a[name], b[name], amount)
+  return lit
 }

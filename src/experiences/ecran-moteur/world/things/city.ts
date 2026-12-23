@@ -20,12 +20,11 @@ function read(table: readonly (readonly [number, number])[], at: number): number
 
 type Beam = [THREE.Vector3, THREE.Vector3, number]
 
-/** The Eiffel tower lying on its side, feet at the start: three hundred and thirty metres of lattice. */
+/** The Eiffel tower: three hundred and thirty metres of lattice, standing at x = 0. */
 export function createTower({ detail }: Quality): Thing {
   const group = new THREE.Group()
   const tower = new THREE.Group()
-  tower.position.set(0, -0.265, -0.1)
-  tower.rotation.x = 0.34
+  tower.rotation.z = Math.PI / 2
   group.add(tower)
   const beams: Beam[] = []
   const at = (height: number, y: number, z: number) => new THREE.Vector3(height, y, z)
@@ -150,6 +149,7 @@ const PARKS: [Spot, number, number][] = [
   [place(2.327, 48.8635), 0.04, 0.013], [place(2.337, 48.8462), 0.02, 0.02], [place(2.3828, 48.88), 0.024, 0.017], [place(2.298, 48.8556), 0.026, 0.017], [place(2.3935, 48.861), 0.026, 0.026],
   [place(2.3385, 48.8222), 0.015, 0.012], [place(2.359, 48.844), 0.022, 0.011], [place(2.313, 48.8605), 0.012, 0.018], [place(2.389, 48.894), 0.022, 0.017], [place(2.3, 48.884), 0.011, 0.02], [place(2.309, 48.8795), 0.012, 0.009], [place(2.3245, 48.8385), 0.012, 0.009],
 ]
+const START_PARK = PARKS[3][0]
 const TOWERS: [longitude: number, latitude: number, height: number, wide: number][] = [
   [2.322, 48.842, 0.0175, 0.0042], [2.3835, 48.8475, 0.011, 0.0042], [2.3758, 48.8345, 0.0068, 0.0028], [2.374, 48.8328, 0.0068, 0.0028], [2.3775, 48.8328, 0.0068, 0.0028], [2.3757, 48.8313, 0.0068, 0.0028],
   ...Array.from({ length: 15 }, (_, i): [number, number, number, number] => [2.3585 + (i % 5) * 0.0024, 48.8205 + Math.floor(i / 5) * 0.0021, 0.0072 + (i % 3) * 0.0012, 0.0021]),
@@ -176,12 +176,13 @@ function isWithin([x, z]: Spot, path: Spot[]): boolean {
   return isInside
 }
 
-/** Paris cut out of the ground, at night: its real limits, its river, its avenues, and blocks by the thousand. */
+/** Where the tower stands in the space of the city. */
+export const TOWER_PLACE: Spot = place(2.2945, 48.8583)
+
+/** Paris at night, twelve kilometres to a unit: its real limits, its river, its avenues, and blocks by the thousand. */
 export function createParis({ detail }: Quality): Thing {
   const group = new THREE.Group()
   const city = new THREE.Group()
-  city.position.set(0, -0.15, -0.03)
-  city.rotation.x = 0.13
   group.add(city)
   const random = createRandom(75)
   // Scattered, but evenly enough to leave no hole between two of them.
@@ -241,7 +242,7 @@ export function createParis({ detail }: Quality): Thing {
         const [wide, deep] = [stepX * 0.8, stepZ * 0.76]
         for (const [from, to] of [[0, cut], [cut, 1]]) {
           const middle = ((from + to) / 2 - 0.5) * wide
-          blocks.push({ x: spot[0] + middle * cos, z: spot[1] + middle * sin, turn, wide: wide * (to - from) * 0.97, deep: deep * (0.86 + random() * 0.14), high: 0.0036 + random() * 0.0014 + random() ** 9 * 0.004 })
+          blocks.push({ x: spot[0] + middle * cos, z: spot[1] + middle * sin, turn, wide: wide * (to - from) * 0.97, deep: deep * (0.86 + random() * 0.14), high: 0.0022 + random() * 0.0008 + random() ** 9 * 0.003 })
         }
       }
     }
@@ -266,7 +267,9 @@ export function createParis({ detail }: Quality): Thing {
     pen.beginPath()
     pen.ellipse(...toMap([x, z]), a * 0.55 * resolution, b * 0.55 * resolution, 0, 0, TAU)
     pen.stroke()
-    for (let i = 0; i < a * b * 900000 * detail; i++) {
+    // The gardens the journey starts from have their own.
+    const isStart = x === START_PARK[0] && z === START_PARK[1]
+    for (let i = 0; i < a * b * 900000 * detail && !isStart; i++) {
       const [angle, reach] = [random() * TAU, Math.sqrt(random())]
       trees.push([x + Math.cos(angle) * reach * a, z + Math.sin(angle) * reach * b])
     }
@@ -322,7 +325,7 @@ export function createParis({ detail }: Quality): Thing {
         if (vPlace.y > -0.0004) {
           vec3 glow = texture2D(streets, vec2(vPlace.x, 0.5 - vPlace.z)).rgb;
           diffuseColor.rgb = vec3(0.02, 0.018, 0.016);
-          totalEmissiveRadiance += glow * glow * 2.6 + glow * 0.4;
+          totalEmissiveRadiance += glow * glow * 3.4 + glow * 0.6;
         } else {
           float depth = -vPlace.y / 0.045;
           float layers = fbm3(vec3(vPlace.xz * 6.0, vPlace.y * 90.0));
@@ -429,7 +432,7 @@ export function createParis({ detail }: Quality): Thing {
     trees.length,
   )
   trees.forEach(([x, z], i) => {
-    const size = 0.0007 + (i % 7) * 0.00009
+    const size = 0.00045 + (i % 7) * 0.00006
     leaves.setMatrixAt(i, matrix.makeScale(size, size * 1.15, size).setPosition(x, size, z))
   })
   leaves.castShadow = leaves.receiveShadow = true
@@ -452,17 +455,10 @@ export function createParis({ detail }: Quality): Thing {
   const arch = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.0055, 0.0026), stone)
   arch.position.set(...([place(2.295, 48.8738)[0], 0.0027, place(2.295, 48.8738)[1]] as const))
   city.add(arch)
-  const [tx, tz] = place(2.2945, 48.8583)
-  const small: Beam[] = []
-  for (let i = 0; i < 9; i++) {
-    const [low, high] = [i / 9, (i + 1) / 9].map((height): [number, number] => [height * 0.0345, read(PROFILE, height) * (1 - height * 0.9) * 0.034 + 0.0001])
-    for (const [y, z] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) small.push([new THREE.Vector3(tx + y * low[1], low[0], tz + z * low[1]), new THREE.Vector3(tx + y * high[1], high[0], tz + z * high[1]), 0.0009 * (1 - i / 14)])
-  }
-  for (const [height, half] of [[0.0058, 0.0042], [0.0117, 0.0024], [0.0285, 0.0006]]) small.push([new THREE.Vector3(tx, height, tz), new THREE.Vector3(tx, height + 0.0006, tz), half * 2])
-  city.add(sticks(small, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: "#8a6242", roughness: 0.6, emissive: "#ff9a48", emissiveIntensity: 0.5 })))
+  const [tx, tz] = TOWER_PLACE
   // Its lighthouse sweeps the sky.
   const sweep = new THREE.Group()
-  sweep.position.set(tx, 0.0325, tz)
+  sweep.position.set(tx, 0.0253, tz)
   for (const way of [0, Math.PI]) {
     const ray = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0006, 0.018, 0.42, 20, 1, true).translate(0, -0.21, 0).rotateZ(Math.PI / 2),
@@ -479,9 +475,8 @@ export function createParis({ detail }: Quality): Thing {
   city.add(sweep)
   return {
     group,
-    update: ({ time, units }) => {
+    update: ({ time }) => {
       river.time.value = time
-      sweep.visible = units < 60
       sweep.rotation.y = time * 0.5
     },
   }

@@ -17,8 +17,6 @@ const VARNISH = { clearcoat: 1, clearcoatRoughness: 0.07, roughness: 0.42 } as c
 export function createGuitar({ detail }: Quality): Thing {
   const group = new THREE.Group()
   const guitar = new THREE.Group()
-  guitar.position.set(0, -0.17, -0.04)
-  guitar.rotation.x = 0.34
   group.add(guitar)
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0) => {
     const mesh = new THREE.Mesh(geometry, material)
@@ -213,7 +211,6 @@ export function createBus(_quality: Quality): Thing {
   const bus = new THREE.Group()
   // From here on, in metres: the front is at x = 12, the wheels at y = 0.
   bus.scale.setScalar(1 / 12)
-  bus.position.set(0, -0.415, -0.06)
   group.add(bus)
   const random = createRandom(42)
   const [long, wide, floor, belt, eaves, roof] = [12, 2.55, 0.32, 1.32, 2.62, 3.0]
@@ -336,5 +333,5 @@ export function createBus(_quality: Quality): Thing {
     arm.castShadow = false
     mesh(new RoundedBoxGeometry(0.12, 0.46, 0.24, 4, 0.05), black, long + 0.38, 2.22, way * (side + 0.1))
   }
-  return { group, lamp: { at: new THREE.Vector3(0.52, -0.415 + 2.2 / 12, -0.06), color: "#ffcf92", power: 5 } }
+  return { group, lamp: { at: new THREE.Vector3(0.52, 2.2 / 12, 0), color: "#ffcf92", power: 5 } }
 }

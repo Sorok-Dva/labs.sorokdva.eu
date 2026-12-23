@@ -1,7 +1,10 @@
 import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { createRandom } from "../../../shared/random.ts"
-import type { DeviceId } from "../thrust.ts"
+import { type DeviceId, DEVICES } from "../thrust.ts"
+
+/** Height of a device in the picture, in units of the world. */
+export const DEVICE_HEIGHT = 1.75
 
 /** The slab that holds the screen. The tallest side of a device is about one unit. */
 const SLABS: Record<DeviceId, { width: number; height: number; depth: number; rim: number; corner: number }> = {
@@ -9,6 +12,25 @@ const SLABS: Record<DeviceId, { width: number; height: number; depth: number; ri
   tablet: { width: 0.77, height: 1, depth: 0.04, rim: 0.045, corner: 0.055 },
   laptop: { width: 1.2, height: 0.77, depth: 0.024, rim: 0.03, corner: 0.035 },
   monitor: { width: 1.55, height: 0.89, depth: 0.045, rim: 0.022, corner: 0.018 },
+}
+
+/** Every device is about the same size in the picture: this one is wide, or has legs. */
+const FITS: Record<DeviceId, { scale: number; lift: number }> = { phone: { scale: 1.12, lift: 0 }, tablet: { scale: 1, lift: 0 }, laptop: { scale: 0.94, lift: 0.06 }, monitor: { scale: 0.86, lift: 0.12 } }
+
+/** Metres in a unit of the world, when a device is there at its own size. */
+export function metresPerUnit(id: DeviceId): number {
+  const { diagonal, ratio } = DEVICES[id]
+  const { width, height, rim } = SLABS[id]
+  return (diagonal * 0.0254 * (ratio / Math.hypot(1, ratio))) / ((Math.max(width, height) - rim * 2) * FITS[id].scale * DEVICE_HEIGHT)
+}
+
+/** Under each device: the ground it stands on, then where an ant can walk in front of its page, in units of the world. */
+export function standOf(id: DeviceId): { ground: number; ant: { x: number; y: number } } {
+  const { scale, lift } = FITS[id]
+  const at = (y: number) => (y * scale + lift) * DEVICE_HEIGHT
+  if (id === "laptop") return { ground: at(-SLABS.laptop.height / 2 + 0.005 - 0.034), ant: { x: -0.725 * scale * DEVICE_HEIGHT, y: at(-SLABS.laptop.height / 2 + 0.0064) } }
+  const ground = at(id === "monitor" ? -0.6925 : -SLABS[id].height / 2)
+  return { ground, ant: { x: id === "monitor" ? -0.36 : -0.2, y: ground } }
 }
 
 function roundedShape(width: number, height: number, corner: number): THREE.Shape {
@@ -64,10 +86,10 @@ void main() {
   vAlpha *= isWide ? smoothstep(-0.42, -0.12, seen.x) * smoothstep(0.96, 0.84, seen.y) : smoothstep(0.44, 0.24, seen.y);
 }`
 const PHOTON_FRAGMENT = /* glsl */ `
-uniform float light; varying vec2 vUv; varying float vAlpha; varying float vTone;
+uniform float light; uniform float sparks; varying vec2 vUv; varying float vAlpha; varying float vTone;
 void main() {
   float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
-  float alpha = vAlpha * light * across * across * smoothstep(0.0, 0.85, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+  float alpha = vAlpha * light * sparks * across * across * smoothstep(0.0, 0.85, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
   gl_FragColor = vec4(mix(vec3(0.72, 0.85, 1.0), vec3(1.0, 0.93, 0.82), fract(vTone * 7.0)) * alpha * 3.2, alpha);
 }`
 
@@ -103,7 +125,7 @@ export class Craft {
   readonly body = new THREE.Group()
   /** What the page sheds on the things around. */
   readonly lamp = new THREE.SpotLight("#e9f1ff", 0, 0, Math.PI * 0.47, 1, 1.35)
-  private readonly shared = { light: { value: 1 }, time: { value: 0 }, page: { value: new THREE.Vector2() }, reach: { value: 5.2 }, width: { value: 0.0042 }, pixel: { value: 0.001 }, veil: { value: 1 } }
+  private readonly shared = { light: { value: 1 }, time: { value: 0 }, page: { value: new THREE.Vector2() }, reach: { value: 5.2 }, width: { value: 0.0042 }, pixel: { value: 0.001 }, veil: { value: 1 }, sparks: { value: 1 } }
   private id: DeviceId | null = null
   private readonly photons: THREE.InstancedMesh
   private readonly beam: THREE.InstancedMesh
@@ -196,13 +218,13 @@ export class Craft {
     }
     const holder = id === "laptop" ? lid : this.body
     holder.add(this.photons, this.beam, this.lamp, this.lamp.target)
-    // Every device is the same size in the picture: this one is wide, or has legs.
-    this.body.scale.setScalar({ phone: 1.12, tablet: 1, laptop: 0.94, monitor: 0.86 }[id])
-    this.body.position.y = { phone: 0, tablet: 0, laptop: 0.06, monitor: 0.12 }[id]
+    this.body.scale.setScalar(FITS[id].scale)
+    this.body.position.y = FITS[id].lift
   }
 
-  /** `veil` is how much the beam itself is seen, `pixel` the size of a pixel one unit away from the eye. */
-  update(light: number, veil: number, time: number, pixel: number): void {
+  /** `veil` is how much the beam itself is seen, `sparks` how much its grains are, and `pixel` the size of a pixel one unit away from the eye. */
+  update(light: number, veil: number, sparks: number, time: number, pixel: number): void {
+    this.shared.sparks.value = sparks
     this.shared.pixel.value = pixel
     this.shared.veil.value = veil
     this.shared.light.value = light

@@ -2,7 +2,7 @@ import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
 import { columnOf, type QuestionId } from "../../shared/census.ts"
 import { answerTo, readCensus, recordOnce, standing } from "../../shared/community.ts"
-import { formatNumber, t } from "../../shared/i18n.ts"
+import { formatNumber, lang, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp } from "../../shared/math.ts"
 import { byId, setAwayTitle } from "../../shared/page.ts"
@@ -12,9 +12,12 @@ import { playNoise, playTone } from "../../shared/sound.ts"
 import { describe } from "../../shared/standings.ts"
 import { type Captions, paintSky, paintVoyage, scaleFor, type View } from "./scene.ts"
 import type { Mark, Marks, Scene, World } from "./world/world.ts"
+import { TRUE_SCALE } from "./atlas.ts"
+import { AGE, courseTo, limitOf } from "./expansion.ts"
+import { type MomentId, type Pause, Rewind } from "./rewind.ts"
 import { type DeviceId, DEVICES, fullAcceleration, type Landmark, LANDMARKS, lastCrossed, lightPower, luminance, nextToCross, screenArea, sizeOf, SUN_PRESSURE, thrustOf, timeToCover } from "./thrust.ts"
-import { type Stop, Voyage, YEAR } from "./voyage.ts"
-import { CROSSED, describeTrip, DEVICE_WORDS, formatClock, formatDistance, formatSpan, formatSpeed, NAMES } from "./words.ts"
+import { PLACES_TO_STOP, type Stop, Voyage, YEAR } from "./voyage.ts"
+import { CROSSED, describeTrip, DEVICE_WORDS, formatAge, formatClock, formatDistance, formatSpan, formatSpeed, NAMES, SEEN } from "./words.ts"
 
 const { diagonal, ratio: phoneRatio, nits, mass: phoneMass } = DEVICES.phone
 const phoneArea = screenArea(diagonal, phoneRatio)
@@ -34,12 +37,24 @@ mountChrome({
       `Distances and times are calculated, not made up. They are orders of magnitude: the page does not measure your device, it takes an ordinary one (${formatNumber(phoneMass * 1000)} grams for a phone) with its screen turned right up, and a battery that never runs out.`,
     ),
     t(
-      `Il est loin de tout, sans rien qui l’attire. En vrai, le Soleil gagnerait : à la distance où nous sommes, sa lumière pousse un téléphone environ ${formatNumber(sunFactor)} fois plus fort que l’écran.`,
-      `It is far from everything, with nothing pulling on it. In real life the Sun would win: from where we are, its light pushes a phone about ${formatNumber(sunFactor)} times harder than the screen does.`,
+      `Pour ce voyage, la pesanteur et l’air sont coupés : sans cela, l’appareil ne décollerait jamais. Même dans l’espace, le Soleil gagnerait : à la distance où nous sommes, sa lumière pousse un téléphone environ ${formatNumber(sunFactor)} fois plus fort que l’écran.`,
+      `For this trip, gravity and air are turned off: otherwise the device would never take off. Even in space the Sun would win: from where we are, its light pushes a phone about ${formatNumber(sunFactor)} times harder than the screen does.`,
     ),
     t(
-      "Tout ce que vous croisez est à la même échelle, sauf l’appareil, la Lune et le Soleil : à leur vraie taille, on ne les verrait pas. Quant à cette page, elle est presque noire. L’écran que vous regardez pousse donc à peine : pour partir, il faudra l’allumer davantage.",
-      "Everything you pass is to the same scale, except the device, the Moon and the Sun: at their real size you would not see them. As for this page, it is nearly black. The screen you are looking at is therefore hardly pushing at all: to take off, you will have to light it up more than that.",
+      "Jusqu’au grain de sable, les choses sont agrandies pour être vues. À partir de la fourmi, tout est à sa vraie taille et à sa vraie distance, l’appareil compris. Avec trois arrangements : les planètes sont alignées, l’appareil passe tout près de chacune, et les astéroïdes sont serrés, alors qu’en vrai des centaines de milliers de kilomètres les séparent.",
+      "Up to the grain of sand, things are enlarged so that they can be seen. From the ant on, everything has its true size and its true distance, the device included. With three liberties: the planets are lined up, the device goes right past each one, and the asteroids are packed together, when in reality hundreds of thousands of kilometres lie between them.",
+    ),
+    t(
+      "Le décor est celui d’aujourd’hui et ne vieillit pas en route. Passé un million d’années, le calcul tient compte de l’espace qui grandit et de la lumière, que rien ne dépasse. À la fin, ce n’est plus un trajet : la lumière met du temps à venir, donc regarder très loin, c’est regarder il y a très longtemps.",
+      "The scenery is the one of today, and does not grow old on the way. Past a million years, the calculation takes into account the growth of space and the speed of light, which nothing exceeds. The end is no longer a trip: light takes time to arrive, so looking very far is looking a very long time ago.",
+    ),
+    t(
+      "Quant à cette page, elle est presque noire. L’écran que vous regardez pousse donc à peine : pour partir, il faudra l’allumer davantage.",
+      "As for this page, it is nearly black. The screen you are looking at is therefore hardly pushing at all: to take off, you will have to light it up more than that.",
+    ),
+    t(
+      "Images de la Terre, de la Lune et du ciel : NASA, NOAA et ESA/Gaia. Planètes et nuages : Solar System Scope (solarsystemscope.com), CC BY 4.0, d’après la NASA. Le reste est calculé.",
+      "Pictures of the Earth, the Moon and the sky: NASA, NOAA and ESA/Gaia. Planets and clouds: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA data. All the rest is calculated.",
     ),
   ],
 })
@@ -54,9 +69,18 @@ const GUESSES: Record<GuessId, string> = {
   moon: t("Jusqu’à la Lune", "All the way to the Moon"),
 }
 
+/** Ten billion years, rather than 10.00: once time has stopped, nothing is moving behind the point any more. */
+const tidy = (text: string): string => text.replace(lang === "fr" ? /,0+(?=\s)/ : /\.0+(?=\s)/, "")
+
+/** As short as possible: "2 cm" for a coin, "4,2 années-lumière" for a star. */
+function describeSize(size: number): string {
+  const isLarge = size > sizeOf("moon")
+  return tidy(formatDistance(size, isLarge || (size < 1 && size !== sizeOf("coin")) ? 1 : 0))
+}
+
 const CAPTIONS: Captions = {
   start: t("départ", "start"),
-  ...(Object.fromEntries(LANDMARKS.map(({ id, size }) => [id, [NAMES[id], formatDistance(size, size < 1 && size !== 2.325e-2 ? 1 : 0).replace(/[,.]0(?=\s)/, "")]])) as Record<(typeof LANDMARKS)[number]["id"], [string, string]>),
+  ...(Object.fromEntries(LANDMARKS.map(({ id, size }) => [id, [NAMES[id], describeSize(size)]])) as Record<Landmark["id"], [string, string]>),
 }
 
 const INK = "#ffffff"
@@ -93,7 +117,9 @@ let device = guessDevice()
 let guess: GuessId | null = null
 let voyage = new Voyage()
 /** Where time has stopped by itself, until somebody starts it again. */
-let stop: Stop | null = null
+let stop: Stop | Pause | null = null
+/** Once the device can go no further, the eye goes on without it. */
+let rewind: Rewind | null = null
 let stoppedAt = -Infinity
 /** The world in three dimensions, once it is there. */
 let world: World | null = null
@@ -198,7 +224,7 @@ addEventListener("blur", () => letGo(false))
 
 function open(): void {
   voyage = new Voyage()
-  guess = stop = null
+  guess = stop = rewind = null
   isOn = wasCut = isPressed = isLatched = false
   launch = drift = toastUntil = 0
   scale = null
@@ -235,7 +261,7 @@ function answer(id: GuessId): void {
   byId("device-line").hidden = true
   byId("time").hidden = byId("actions").hidden = false
   share.hidden = again.hidden = true
-  hurry.hidden = false
+  hurry.hidden = engineSwitch.hidden = false
   hurry.focus({ preventScroll: true })
   lastWritten = -Infinity
   playNoise({ frequency: 700, duration: 0.5, gain: 0.35, q: 0.7 })
@@ -244,13 +270,28 @@ function answer(id: GuessId): void {
 
 function leaveStop(): void {
   if (!stop) return
+  if (stop === "web") {
+    rewind = new Rewind()
+    engineSwitch.hidden = true
+  }
   stop = null
   crowd.textContent = ""
   engine.dataset.phase = "travel"
   lastWritten = -Infinity
 }
 
-function halt(reached: Stop): void {
+const CHORDS: Record<Stop | Pause, number[]> = {
+  year: [262, 330, 392],
+  moon: [262, 392, 523, 659],
+  sun: [131, 262, 392, 523, 784],
+  star: [196, 294, 440, 587],
+  galaxy: [131, 196, 330, 494, 659],
+  web: [98, 196, 294, 440, 659, 988],
+  glow: [87, 131, 196, 262, 392],
+  beginning: [65, 131, 196, 262, 330, 392, 523, 784],
+}
+
+function halt(reached: Stop | Pause): void {
   stop = reached
   stoppedAt = performance.now()
   isPressed = isLatched = false
@@ -259,10 +300,9 @@ function halt(reached: Stop): void {
   engine.classList.remove("is-toasting")
   share.hidden = false
   again.hidden = reached === "year"
-  hurry.hidden = reached === "sun"
-  if (reached === "sun") again.focus({ preventScroll: true })
-  const chord = { year: [262, 330, 392], moon: [262, 392, 523, 659], sun: [131, 262, 392, 523, 784] }[reached]
-  chord.forEach((frequency, i) => setTimeout(playTone, i * 130, { frequency, duration: 1.8, gain: 0.14 }))
+  hurry.hidden = reached === "beginning"
+  if (reached === "beginning") again.focus({ preventScroll: true })
+  CHORDS[reached].forEach((frequency, i) => setTimeout(playTone, i * 130, { frequency, duration: 1.8, gain: 0.14 }))
   tellStop(reached)
 }
 
@@ -278,7 +318,7 @@ function judge(): string {
   return t(`Vous aviez dit : jusqu’à la Lune. Il faut encore ${formatSpan(voyage.timeTo(sizeOf("moon"), whole))}.`, `You had said: all the way to the Moon. That will take another ${formatSpan(voyage.timeTo(sizeOf("moon"), whole))}.`)
 }
 
-function tellStop(reached: Stop): void {
+function tellStop(reached: Stop | Pause): void {
   const { distance, speed, elapsed } = voyage
   if (reached === "year") {
     headline.textContent = t(`En un an, ${formatDistance(distance)}.`, `In one year, ${formatDistance(distance)}.`)
@@ -300,11 +340,31 @@ function tellStop(reached: Stop): void {
       `${formatDistance(distance)}, on nothing but the light of a blank page. It gets there at ${formatSpeed(speed)}${isSlow ? ", slower than you on foot" : ""}.`,
     )
     second.textContent = t("Après, il y a le Soleil. C’est un peu plus long.", "Next comes the Sun. That takes a little longer.")
-  } else {
+  } else if (reached === "sun") {
     headline.textContent = t(`Aussi loin que le Soleil, en ${formatClock(elapsed)}.`, `As far as the Sun, in ${formatClock(elapsed)}.`)
     first.textContent = t(`${formatDistance(distance, 1)}, et ${it()} roule à ${formatSpeed(speed)}.`, `${formatDistance(distance, 1)}, and it is doing ${formatSpeed(speed)}.`)
-    // Proxima Centauri, 4.25 light years away.
-    second.textContent = t(`L’étoile d’après est à ${formatSpan(voyage.timeTo(4.02e16, fullAcceleration(device)))} d’ici. Vous avez sûrement autre chose à faire.`, `The next star is another ${formatSpan(voyage.timeTo(4.02e16, fullAcceleration(device)))} away. You must have other things to do.`)
+    second.textContent = t("Après, il y a les autres planètes. Puis du noir, pendant longtemps.", "Next come the other planets. Then the dark, for a long time.")
+  } else if (reached === "star") {
+    headline.textContent = t(`La première étoile, en ${formatClock(elapsed)}.`, `The first star, in ${formatClock(elapsed)}.`)
+    first.textContent = t(`${formatDistance(distance)}, et ${it()} file à ${formatSpeed(speed)}.`, `${formatDistance(distance)}, and it is flying along at ${formatSpeed(speed)}.`)
+    second.textContent = t("C’est la plus proche. Notre galaxie en compte encore quelques centaines de milliards.", "It is the nearest one. Our galaxy has a few hundred billion more.")
+  } else if (reached === "galaxy") {
+    headline.textContent = t(`Toute la galaxie, en ${formatClock(elapsed)}.`, `The whole galaxy, in ${formatClock(elapsed)}.`)
+    first.textContent = t("Toutes les étoiles que vous avez vues dans votre vie sont derrière.", "Every star you have ever seen is behind.")
+    second.textContent = t(`Devant, il y a les autres galaxies. ${It()} avance à ${formatSpeed(speed)}.`, `Ahead are the other galaxies. It is moving at ${formatSpeed(speed)}.`)
+  } else if (reached === "web") {
+    headline.textContent = t(`Un milliard d’années-lumière, en ${tidy(formatClock(elapsed))}.`, `A billion light-years, in ${tidy(formatClock(elapsed))}.`)
+    first.textContent = CROSSED.web
+    const limit = formatDistance(limitOf(fullAcceleration(device)), 1)
+    second.textContent = t(`L’Univers grandit trop vite : ${it()} n’ira jamais plus loin que ${limit}. Votre regard, si.`, `The Universe is growing too fast: it will never get further than ${limit}. Your eyes will.`)
+  } else if (reached === "glow") {
+    headline.textContent = t("La plus vieille lumière.", "The oldest light.")
+    first.textContent = t(`L’Univers a ${formatNumber(380_000)} ans. ${SEEN.glow}`, `The Universe is ${formatNumber(380_000)} years old. ${SEEN.glow}`)
+    second.textContent = t("Plus loin, il n’y a plus rien à voir. Il reste le calcul.", "Further on there is nothing left to see. There is still the calculation.")
+  } else {
+    headline.textContent = t("Le commencement.", "The beginning.")
+    first.textContent = SEEN.beginning
+    second.textContent = t("Il y a 13,8 milliards d’années, tout ce que vous venez de croiser tenait ensemble. L’endroit où vous lisez ces mots y était aussi.", "13.8 billion years ago, everything you have just passed was packed together. The place where you are reading this was there too.")
   }
   byId("milestone").textContent = `${headline.textContent} ${first.textContent} ${second.textContent}`
   writeClock()
@@ -321,6 +381,12 @@ function cross(landmark: Landmark): void {
   byId("milestone").textContent = CROSSED[landmark.id]
   world?.cross()
   playTone({ frequency: 196 * 2 ** ((LANDMARKS.indexOf(landmark) * 2) / 12), duration: 0.7, gain: 0.1, type: "triangle" })
+}
+
+/** The eye has reached another moment of the past. */
+function see(moment: MomentId): void {
+  byId("milestone").textContent = SEEN[moment]
+  playNoise({ frequency: 240, duration: 1.6, gain: 0.12, q: 0.6 })
 }
 
 engineSwitch.addEventListener("click", () => {
@@ -351,10 +417,28 @@ deviceSelect.addEventListener("change", () => {
 // Writing
 
 function describeRate(): string {
+  if (rewind) return t("L’écran ne va pas plus loin. C’est votre regard qui avance.", "The screen goes no further. It is your gaze that moves on.")
   if (stop) return t("Le temps s’est arrêté.", "Time has stopped.")
+  if (voyage.rate < 0.7) return t("Au ralenti, pour ne rien manquer.", "In slow motion, so that nothing is missed.")
   if (voyage.rate >= 60) return t(`1 seconde en vaut ${formatSpan(voyage.rate)}.`, `1 second is worth ${formatSpan(voyage.rate)}.`)
   if (voyage.rate >= 2) return t(`${formatNumber(Math.floor(voyage.rate))} fois plus vite.`, `${formatNumber(Math.floor(voyage.rate))} times faster.`)
   return hasHurried ? t("En temps réel.", "In real time.") : t("En temps réel. Gardez le bouton enfoncé.", "In real time. Hold the button down.")
+}
+
+const NEXT: Partial<Record<Stop | Pause, string>> = {
+  year: t("Continuer jusqu’à la Lune", "Go on to the Moon"),
+  moon: t("Continuer jusqu’au Soleil", "Go on to the Sun"),
+  sun: t("Continuer jusqu’à une autre étoile", "Go on to another star"),
+  star: t("Continuer jusqu’au bout de la galaxie", "Go on to the end of the galaxy"),
+  galaxy: t("Continuer parmi les galaxies", "Go on among the galaxies"),
+  web: t("Regarder plus loin", "Look further"),
+  glow: t("Continuer par le calcul", "Go on by calculation"),
+}
+
+function nameHurry(): string {
+  if (stop) return NEXT[stop] ?? ""
+  if (rewind) return isLatched ? t("Rester ici", "Stay here") : t("Regarder plus loin", "Look further")
+  return isLatched ? t("Revenir au temps réel", "Back to real time") : t("Accélérer le temps", "Speed up time")
 }
 
 function writeClock(): void {
@@ -362,7 +446,7 @@ function writeClock(): void {
   const what = wasCut ? t("de voyage", "of travel") : t("de page blanche", "of blank page")
   clock.textContent = `${formatClock(elapsed)} ${what}`
   rate.textContent = describeRate()
-  hurry.textContent = stop === "year" ? t("Continuer jusqu’à la Lune", "Go on to the Moon") : stop === "moon" ? t("Continuer jusqu’au Soleil", "Go on to the Sun") : isLatched ? t("Revenir au temps réel", "Back to real time") : t("Accélérer le temps", "Speed up time")
+  hurry.textContent = nameHurry()
   engineSwitch.textContent = isOn ? t("Éteindre", "Turn off") : t("Rallumer", "Turn back on")
 }
 
@@ -371,6 +455,10 @@ function write(time: number): void {
   lastWritten = time
   const { distance, speed, elapsed } = voyage
   writeClock()
+  if (rewind) {
+    writeMoment(rewind)
+    return
+  }
   headline.textContent = t(`${capitalize(DEVICE_WORDS[device].yours)} a avancé de ${formatDistance(distance)}.`, `${capitalize(DEVICE_WORDS[device].yours)} has moved ${formatDistance(distance)}.`)
   const crossed = lastCrossed(distance)
   const next = nextToCross(distance)
@@ -379,10 +467,26 @@ function write(time: number): void {
   first.textContent = isToasting ? t("Quarante-deux ans. Pas de panique.", "Forty-two years. Don’t panic.") : crossed ? CROSSED[crossed.id] : t("La page s’allume.", "The page is lighting up.")
   engine.classList.toggle("is-toasting", isToasting)
   if (!next) return
-  const left = formatSpan(voyage.timeTo(next.size, isOn ? fullAcceleration(device) : 0))
+  const wait = voyage.timeTo(next.size, isOn ? fullAcceleration(device) : 0)
+  if (!Number.isFinite(wait)) {
+    second.textContent = t(`Plus rien ne pousse, et l’espace grandit. Ensuite : ${NAMES[next.id]}, jamais.`, `Nothing pushes any more, and space is growing. Next: ${NAMES[next.id]}, never.`)
+    return
+  }
+  const left = formatSpan(wait)
   second.textContent = isOn
     ? t(`Ensuite : ${NAMES[next.id]}, dans ${left}.`, `Next: ${NAMES[next.id]}, in ${left}.`)
     : t(`Plus rien ne pousse, mais rien ne freine : ${it()} continue à ${formatSpeed(speed)}. Ensuite : ${NAMES[next.id]}, dans ${left}.`, `Nothing pushes any more, but nothing brakes either: it goes on at ${formatSpeed(speed)}. Next: ${NAMES[next.id]}, in ${left}.`)
+}
+
+/** What is seen is the light that has just arrived: the further it comes from, the younger the universe it left. */
+function writeMoment(gaze: Rewind): void {
+  const { age, moment } = gaze
+  headline.textContent = t(`L’Univers a ${formatAge(age)}.`, `The Universe is ${formatAge(age)} old.`)
+  first.textContent = moment ? SEEN[moment] : t("La lumière met du temps à venir. Regarder loin, c’est regarder avant.", "Light takes time to arrive. To look far is to look back.")
+  const back = AGE - age
+  second.textContent = moment === null || age > 379_000 * YEAR
+    ? t(`Cette lumière est partie il y a ${formatSpan(back)}.`, `This light left ${formatSpan(back)} ago.`)
+    : t("Aucune image ne vient d’aussi loin.", "No picture comes from this far away.")
 }
 
 // The picture
@@ -393,6 +497,12 @@ function advance(dt: number): void {
   if (guess === null) return
   launch = Math.min(1, launch + dt / (reducedMotion ? 0.01 : 2))
   if (stop) return
+  if (rewind) {
+    const { reached: moment, pause } = rewind.advance(dt, isHurrying())
+    if (pause) halt(pause)
+    else if (moment) see(moment)
+    return
+  }
   const { crossed, stop: reached } = voyage.advance(dt, acceleration(), isHurrying())
   if (crossed) cross(crossed)
   if (reached) halt(reached)
@@ -416,17 +526,18 @@ function measureBox(dt: number): Box {
 const pageLight = (): number => (guess === null ? 1 : Math.max(luminance(grey), isOn ? 1 - launch : 0))
 
 function currentView(time: number): View {
-  return { device, distance: voyage.distance, goal, scale: scale ?? 1, light: pageLight(), isDark: true, time: reducedMotion ? 0.4 : time, launch, ink: INK, ground: GROUND }
+  return { device, distance: voyage.distance, goal, scale: scale ?? 1, light: pageLight(), isDark: true, time: reducedMotion ? 0.4 : time, launch, ink: INK, ground: GROUND, rewind: rewind?.position ?? 0 }
 }
 
 function currentScene(time: number): Scene {
   const { distance, speed, rate: pace } = voyage
-  return { device, distance, goal: goal.id, light: pageLight(), launch, time: reducedMotion ? 4 : time, haste: stop || !distance ? 0 : (speed * pace) / distance, isQuiet: reducedMotion }
+  return { device, distance, goal: goal.id, light: pageLight(), launch, time: reducedMotion ? 4 : time, haste: stop || rewind || !distance ? 0 : (speed * pace) / distance, rewind: rewind?.position ?? 0, isQuiet: reducedMotion }
 }
 
 /** The end of the thing being crossed. At a stop, what was reached stays in sight. */
 function currentGoal(): Landmark {
-  if (stop === "moon" || stop === "sun") return LANDMARKS.find(({ id }) => id === stop)!
+  const reached = PLACES_TO_STOP.find((id) => id === stop)
+  if (reached) return LANDMARKS.find(({ id }) => id === reached)!
   return nextToCross(voyage.distance) ?? LANDMARKS[LANDMARKS.length - 1]
 }
 
@@ -453,8 +564,12 @@ function placeMark(mark: HTMLElement, { x, y, presence }: Mark, lines: readonly 
 
 /** Far ahead, the name of the finish line waits at the edge of the page: above the device if there is no room beside it. */
 function keepClear({ finish, top, bottom, left, right }: Pick<Marks, "finish" | "top" | "bottom" | "left" | "right">, x: number, wide: number, high: number): number {
-  const isOver = x < right + 8 && x + wide > left && finish.y < bottom && finish.y + high > top - 8
-  return isOver ? top - high - 10 : finish.y
+  // Seen from too near, there is nothing above it.
+  const isOver = top > high && x < right + 8 && x + wide > left && finish.y < bottom && finish.y + high > top - 8
+  if (!isOver) return finish.y
+  // Above the thing itself if there is room, for its name not to cover it.
+  const { above } = finish
+  return above !== undefined && above < top && above - high > 70 ? above - high : top - high - 10
 }
 
 function placeMarks({ start, finish, top, bottom, left, right }: Marks, dt: number): void {
@@ -464,13 +579,16 @@ function placeMarks({ start, finish, top, bottom, left, right }: Marks, dt: numb
   const at = clamp(finish.x - wide / 2, 12, size.width - wide - 16)
   const wanted = keepClear({ finish, top, bottom, left, right }, at, wide, high)
   nameHeight = nameHeight === null || reducedMotion || finish.presence === 0 ? wanted : lerp(nameHeight, wanted, damping(9, dt))
-  placeMark(finishMark, { ...finish, y: nameHeight }, CAPTIONS[goal.id])
+  // Not over the texts under the picture either, and not when the answer already says it.
+  const room = box ? box.y + box.height - nameHeight - high : 0
+  placeMark(finishMark, { ...finish, y: nameHeight, presence: stop ? 0 : finish.presence * clamp(room / 24 + 1, 0, 1) }, CAPTIONS[goal.id])
 }
 
 function render(dt: number, time: number): void {
   box = measureBox(dt)
   goal = currentGoal()
-  hurry.style.setProperty("--push", clamp(voyage.hurriedFor / 9, isHurrying() ? 0.25 : 0, 1).toFixed(2))
+  engine.classList.toggle("is-outside", voyage.distance > TRUE_SCALE)
+  hurry.style.setProperty("--push", clamp((rewind ?? voyage).hurriedFor / 9, isHurrying() ? 0.25 : 0, 1).toFixed(2))
   if (world) {
     placeMarks(world.render(currentScene(time), box, dt), dt)
   } else if (context) renderFlat(context, box, dt, time)
@@ -491,14 +609,25 @@ function renderFlat(context: CanvasRenderingContext2D, box: Box, dt: number, tim
   paintVoyage(context, box, currentView(time), CAPTIONS, 15)
 }
 
+const AS_FAR_AS: Record<(typeof PLACES_TO_STOP)[number], string> = {
+  moon: t("jusqu’à la Lune", "all the way to the Moon"),
+  sun: t("aussi loin que le Soleil", "as far as the Sun"),
+  star: t("jusqu’à une autre étoile", "all the way to another star"),
+  galaxy: t("plus loin que toute la galaxie", "further than the whole galaxy"),
+  web: t("à un milliard d’années-lumière", "a billion light-years away"),
+}
+
 offerShare(share, ({ compare }) => {
   if (guess === null) return null
   const { mine } = DEVICE_WORDS[device]
   const { distance, elapsed } = voyage
   const whole = fullAcceleration(device)
-  const reached = lastCrossed(distance)?.id
-  const place = reached === "sun" ? t("aussi loin que le Soleil", "as far as the Sun") : reached === "moon" ? t("jusqu’à la Lune", "all the way to the Moon") : t(`à ${formatDistance(distance)}`, `${formatDistance(distance)} away`)
-  const title = t(`En ${formatClock(elapsed)}, la lumière de ${mine.replace(/^mon grand écran/, "mon écran")} l’emmène ${place}.`, `In ${formatClock(elapsed)}, the light of ${mine} takes it ${place}.`)
+  const reached = PLACES_TO_STOP.findLast((id) => distance >= sizeOf(id))
+  const place = distance > sizeOf("sun") && reached === "sun" ? t(`à ${formatDistance(distance)}`, `${formatDistance(distance)} away`) : reached ? AS_FAR_AS[reached] : t(`à ${formatDistance(distance)}`, `${formatDistance(distance)} away`)
+  const span = tidy(formatClock(elapsed))
+  const title = stop === "beginning"
+    ? t(`Un milliard d’années-lumière avec la lumière de ${mine.replace(/^mon grand écran/, "mon écran")}, puis du regard jusqu’au commencement.`, `A billion light-years on the light of ${mine}, then by eye all the way to the beginning.`)
+    : t(`En ${span}, la lumière de ${mine.replace(/^mon grand écran/, "mon écran")} l’emmène ${place}.`, `In ${span}, the light of ${mine} takes it ${place}.`)
   return {
     file: "ecran-moteur",
     text: t(`${title} Et le vôtre ?`, `${title} What about yours?`),
@@ -517,7 +646,9 @@ offerShare(share, ({ compare }) => {
           const { image, ...marks } = world.photograph({ ...currentScene(4), light: 1, launch: 1, haste: 0 }, stage, width, height)
           surface.drawImage(image, 0, 0)
           shade(surface, format === "link" ? [0, 0, stage.x + stage.width * 0.35, 0] : [0, height, 0, height * 0.62], width, height)
-          signMark(surface, marks, CAPTIONS[goal.id], stage, fontSize)
+          // Outside, there may be a whole city behind the title.
+          if (format !== "link" && distance > TRUE_SCALE) shade(surface, [0, 0, 0, stage.y + stage.height * 0.3], width, height)
+          if (!rewind) signMark(surface, marks, CAPTIONS[goal.id], stage, fontSize)
           return
         }
         // As wide as what it shows, and in the middle of the picture.
@@ -582,13 +713,13 @@ void openWorld()
 
 if (import.meta.env.DEV) {
   /** Skips ahead without a picture, as if the button were held. */
-  const skipTo = (wanted: Stop): void => {
+  const skipTo = (wanted: Stop | Pause): void => {
     if (guess === null) answer("town")
     grey = 1
     launch = 1
-    for (let i = 0; i < 60 * 120 && stop !== wanted; i++) {
-      stop = null
-      const { stop: reached } = voyage.advance(1 / 60, acceleration(), true)
+    for (let i = 0; i < 60 * 400 && stop !== wanted; i++) {
+      leaveStop()
+      const reached = rewind ? rewind.advance(1 / 60, true).pause : voyage.advance(1 / 60, acceleration(), true).stop
       if (reached) halt(reached)
     }
     scale = null
@@ -597,12 +728,17 @@ if (import.meta.env.DEV) {
   const jump = (distance: number): void => {
     if (guess === null) answer("town")
     grey = launch = 1
-    voyage.elapsed = timeToCover(distance, acceleration())
-    voyage.speed = acceleration() * voyage.elapsed
-    voyage.distance = distance
+    stop = rewind = null
+    Object.assign(voyage, courseTo(distance, acceleration()))
     scale = null
   }
-  Object.assign(window, { lab: { skipTo, jump, get isReady() { return !!world }, get isSettled() { return !!world?.isSettled(goal.id) }, answer, press, letGo, get voyage() { return voyage }, get stop() { return stop }, get goal() { return goal.id } } })
+  /** Straight to a moment of the past. */
+  const gaze = (position: number): void => {
+    jump(sizeOf("web"))
+    rewind = new Rewind()
+    rewind.position = position
+  }
+  Object.assign(window, { lab: { skipTo, jump, gaze, get isReady() { return !!world }, get isSettled() { return !!world?.isSettled(goal.id) }, answer, press, letGo, get voyage() { return voyage }, get stop() { return stop }, get goal() { return goal.id } } })
 }
 
 startLoop((dt, time) => {

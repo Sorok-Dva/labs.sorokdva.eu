@@ -64,7 +64,10 @@ export function timeToCover(distance: number, acceleration: number, speed = 0): 
   return pull > 0 ? (2 * distance) / pull : Infinity
 }
 
-/** Things to cross from one side to the other, in metres. */
+/**
+ * Things to cross from one side to the other, in metres, then places to go past, by their distance from here.
+ * Planets are counted as if they were all in line behind the Sun, each one at its mean distance from it.
+ */
 export const LANDMARKS = [
   { id: "atom", size: 1e-10 },
   { id: "dna", size: 2e-9 },
@@ -81,7 +84,25 @@ export const LANDMARKS = [
   { id: "france", size: 9.5e5 },
   { id: "earth", size: 1.2742e7 },
   { id: "moon", size: 3.844e8 },
+  { id: "venus", size: 4.14e10 },
+  { id: "mercury", size: 9.17e10 },
   { id: "sun", size: 1.496e11 },
+  { id: "mars", size: 3.776e11 },
+  { id: "asteroids", size: 5.64e11 },
+  { id: "jupiter", size: 9.28e11 },
+  { id: "saturn", size: 1.576e12 },
+  { id: "uranus", size: 3.02e12 },
+  { id: "neptune", size: 4.648e12 },
+  { id: "kuiper", size: 6.82e12 },
+  { id: "voyager", size: 2.6e13 },
+  { id: "star", size: 4.0175e16 },
+  { id: "nebula", size: 1.2715e19 },
+  { id: "galaxy", size: 9.46073e20 },
+  { id: "andromeda", size: 2.365e22 },
+  { id: "group", size: 9.46073e22 },
+  { id: "virgo", size: 5.11e23 },
+  { id: "laniakea", size: 4.92e24 },
+  { id: "web", size: 9.460731e24 },
 ] as const
 
 export type Landmark = (typeof LANDMARKS)[number]
