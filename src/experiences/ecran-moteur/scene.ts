@@ -19,6 +19,8 @@ export interface View {
   time: number
   /** 0 while the device has not been let go, 1 once it is on its way. */
   launch: number
+  /** How far back the eye has gone, in moments of the past. Zero until the screen can go no further. */
+  rewind?: number
   ink: string
   ground: string
 }
@@ -29,7 +31,7 @@ export type Captions = { start: string } & Record<LandmarkId, [name: string, siz
 const START = 0.13
 
 /** Height of the things that are not about as high as they are long. */
-const HEIGHTS: Partial<Record<LandmarkId, number>> = { dna: 0.7, bacterium: 0.45, hair: 0.7, ant: 0.45, guitar: 0.4, bus: 0.35, tower: 0.42, paris: 0.8, moon: 0.4, sun: 0.3 }
+const HEIGHTS: Partial<Record<LandmarkId, number>> = { dna: 0.7, bacterium: 0.45, hair: 0.7, ant: 0.45, guitar: 0.4, bus: 0.35, tower: 0.42, paris: 0.8, moon: 0.4, sun: 0.3, galaxy: 0.5, group: 0.6, laniakea: 0.7, web: 0.8 }
 
 /** Pixels for a metre when the whole of a thing has to be seen. */
 export function scaleFor({ id, size }: Landmark, box: Box): number {
@@ -73,6 +75,23 @@ function write(context: CanvasRenderingContext2D, text: string, x: number, y: nu
   context.fillText(text, x, y)
 }
 
+/** Galaxies going back to where they come from, all of them at once, until there is a single point left. */
+function paintRewind(context: CanvasRenderingContext2D, box: Box, position: number, line: number): void {
+  const [x, y] = [box.x + box.width * 0.4, box.y + box.height * 0.3]
+  const spread = Math.max(0, 1 - position / 9) ** 1.6 * Math.hypot(box.width, box.height) * 0.62
+  for (const star of STARS) {
+    const [dx, dy] = [star.x - 0.5, star.y - 0.5]
+    context.globalAlpha = 0.25 + star.depth * 0.6
+    context.beginPath()
+    context.arc(x + dx * 2 * spread, y + dy * 2 * spread, star.size * line * 0.8, 0, Math.PI * 2)
+    context.fill()
+  }
+  context.globalAlpha = smoothstep(7.5, 9, position)
+  context.beginPath()
+  context.arc(x, y, line * 3, 0, Math.PI * 2)
+  context.fill()
+}
+
 /**
  * The start on the left, the device on its way, and in front of it the end of the thing it is crossing.
  * Everything is to scale but the device itself.
@@ -89,7 +108,10 @@ export function paintVoyage(context: CanvasRenderingContext2D, box: Box, view: V
   context.lineJoin = context.lineCap = "round"
   context.font = `500 ${fontSize}px ${BODY}`
   context.textBaseline = "alphabetic"
-  if (presence > 0) {
+  if (view.rewind) {
+    paintRewind(context, box, view.rewind, line)
+    context.globalAlpha = 1
+  } else if (presence > 0) {
     context.save()
     context.beginPath()
     context.rect(box.x, box.y, box.width, box.height)

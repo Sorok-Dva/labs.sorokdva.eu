@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { createRandom, gaussian } from "../../../shared/random.ts"
+import { createRandom, gaussian, type Random } from "../../../shared/random.ts"
 import { NOISE } from "./glsl.ts"
 import type { Mood } from "./moods.ts"
 
@@ -108,6 +108,33 @@ void main() {
 
 const glow = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const
 
+export type StarLight = Record<"density" | "time" | "level", THREE.IUniform<number>>
+
+/** Stars on a sphere around the eye. */
+export function createStars(count: number, random: Random, uniforms: StarLight): THREE.Points {
+  const [positions, sizes, tints] = [new Float32Array(count * 3), new Float32Array(count), new Float32Array(count * 3)]
+  const color = new THREE.Color()
+  for (let i = 0; i < count; i++) {
+    // A third of them along a band, as in any night far from towns.
+    const isBand = random() < 0.4
+    const angle = random() * Math.PI * 2
+    const height = isBand ? gaussian(random) * 0.12 : random() * 2 - 1
+    const place = new THREE.Vector3(Math.cos(angle), height, Math.sin(angle)).normalize()
+    if (isBand) place.applyAxisAngle(new THREE.Vector3(0.7, 0, 0.7).normalize(), 0.85)
+    place.multiplyScalar(1100).toArray(positions, i * 3)
+    const bright = random() ** 9
+    sizes[i] = 1.3 + bright * 2.6 + random() * 0.6
+    color.setHSL(random() < 0.65 ? 0.6 : 0.08, 0.55 * random(), 0.75).multiplyScalar(0.22 + random() * 0.5 + bright * 3).toArray(tints, i * 3)
+  }
+  const field = new THREE.BufferGeometry()
+  field.setAttribute("position", new THREE.BufferAttribute(positions, 3))
+  field.setAttribute("size", new THREE.BufferAttribute(sizes, 1))
+  field.setAttribute("tint", new THREE.BufferAttribute(tints, 3))
+  const stars = new THREE.Points(field, new THREE.ShaderMaterial({ ...glow, uniforms, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT }))
+  stars.renderOrder = -9
+  return stars
+}
+
 /** All that is around the things: the sky, its stars, the grains in suspension, and the marks of the journey. */
 export class Air {
   readonly group = new THREE.Group()
@@ -130,26 +157,7 @@ export class Air {
     )
     dome.scale.setScalar(1200)
     dome.renderOrder = -10
-    const [positions, sizes, tints] = [new Float32Array(starCount * 3), new Float32Array(starCount), new Float32Array(starCount * 3)]
-    const color = new THREE.Color()
-    for (let i = 0; i < starCount; i++) {
-      // A third of them along a band, as in any night far from towns.
-      const isBand = random() < 0.4
-      const angle = random() * Math.PI * 2
-      const height = isBand ? gaussian(random) * 0.12 : random() * 2 - 1
-      const place = new THREE.Vector3(Math.cos(angle), height, Math.sin(angle)).normalize()
-      if (isBand) place.applyAxisAngle(new THREE.Vector3(0.7, 0, 0.7).normalize(), 0.85)
-      place.multiplyScalar(1100).toArray(positions, i * 3)
-      const bright = random() ** 9
-      sizes[i] = 1.3 + bright * 2.6 + random() * 0.6
-      color.setHSL(random() < 0.65 ? 0.6 : 0.08, 0.55 * random(), 0.75).multiplyScalar(0.22 + random() * 0.5 + bright * 3).toArray(tints, i * 3)
-    }
-    const field = new THREE.BufferGeometry()
-    field.setAttribute("position", new THREE.BufferAttribute(positions, 3))
-    field.setAttribute("size", new THREE.BufferAttribute(sizes, 1))
-    field.setAttribute("tint", new THREE.BufferAttribute(tints, 3))
-    const stars = new THREE.Points(field, new THREE.ShaderMaterial({ ...glow, uniforms: this.stars, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT }))
-    stars.renderOrder = -9
+    const stars = createStars(starCount, random, this.stars)
     this.far.add(dome, stars)
 
     const quad = new THREE.PlaneGeometry(2, 2)

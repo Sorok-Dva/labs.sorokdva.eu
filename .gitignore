@@ -4,3 +4,5 @@ build
 *.log
 tools/data
 /data
+# Solutions stay on the computer of the author.
+/SPOILERS.md

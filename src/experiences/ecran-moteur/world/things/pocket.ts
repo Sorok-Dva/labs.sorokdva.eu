@@ -38,11 +38,11 @@ function chitin(dark: string, light: string, scale: number): THREE.MeshPhysicalM
   })
 }
 
-/** An ant on its way, feet on nothing. */
+/** An ant on its way, looking towards x. */
 export function createAnt({ detail }: Quality): Thing {
   const group = new THREE.Group()
   const ant = new THREE.Group()
-  ant.position.set(0, -0.31, -0.1)
+  ant.position.set(-0.55, 0.257, 0)
   group.add(ant)
   const random = createRandom(6)
   const shell = chitin("#1c0a05", "#c4501a", 1)
@@ -130,30 +130,40 @@ export function createAnt({ detail }: Quality): Thing {
     [[0.615, -0.03, 0.034], [0.6, 0.105, 0.2], [0.565, -0.165, 0.32], [0.535, -0.245, 0.4]],
     [[0.54, -0.034, 0.03], [0.44, 0.115, 0.165], [0.285, -0.15, 0.275], [0.185, -0.245, 0.33]],
   ]
+  const limbs: { leg: THREE.Group; side: number; turn: number }[] = []
   for (const side of [1, -1]) {
     legs.forEach((joints, i) => {
+      // Each leg turns around its hip.
+      const [leg, inner] = [new THREE.Group(), new THREE.Group()]
+      leg.position.set(joints[0][0], joints[0][1], joints[0][2] * side)
+      inner.position.copy(leg.position).negate()
+      leg.add(inner)
+      ant.add(leg)
+      // Three legs down, three legs up: the front and the back of a side go with the middle of the other.
+      limbs.push({ leg, side, turn: (i % 2 ? 1 : 0) + (side > 0 ? 0 : 1) })
       const [hip, knee, ankle, toe] = joints.map(([x, y, z], k) => new THREE.Vector3(x + (k ? (side < 0 ? 0.055 * (i - 1) + 0.03 : 0) : 0), y, z * side))
       const straight = (a: THREE.Vector3, b: THREE.Vector3, bow: number) => (u: number) => a.clone().lerp(b, u).add(new THREE.Vector3(0, Math.sin(u * Math.PI) * bow, 0))
-      add(limb(straight(new THREE.Vector3(hip.x, hip.y + 0.012, hip.z * 0.6), hip.clone().add(new THREE.Vector3(0, -0.008, side * 0.02)), 0), 0.02, 0.016, 0.004, 14), shell)
-      add(limb(straight(hip.clone().add(new THREE.Vector3(0, -0.008, side * 0.014)), knee, 0.008), 0.0085, 0.0088, 0.0085), amber)
-      add(limb(straight(knee, ankle, 0.012), 0.0088, 0.0062, 0.0036), amber)
+      add(limb(straight(new THREE.Vector3(hip.x, hip.y + 0.012, hip.z * 0.6), hip.clone().add(new THREE.Vector3(0, -0.008, side * 0.02)), 0), 0.02, 0.016, 0.004, 14), shell, inner)
+      add(limb(straight(hip.clone().add(new THREE.Vector3(0, -0.008, side * 0.014)), knee, 0.008), 0.0085, 0.0088, 0.0085), amber, inner)
+      add(limb(straight(knee, ankle, 0.012), 0.0088, 0.0062, 0.0036), amber, inner)
       add(
         loft(straight(ankle, toe, -0.012), (u) => {
           const wide = lerp(0.0052, 0.0036, u) * (0.7 + 0.42 * Math.abs(Math.sin(u * Math.PI * 5)) ** 0.4)
           return [wide, wide]
         }, 50, 9),
         amber,
+        inner,
       )
-      for (const way of [1, -1]) add(limb(curve([toe.x, toe.y, toe.z], [toe.x + 0.012, toe.y - 0.002, toe.z + way * 0.007], [toe.x + 0.018, toe.y - 0.012, toe.z + way * 0.009]), 0.0026, 0.0006, 0, 8), shell)
+      for (const way of [1, -1]) add(limb(curve([toe.x, toe.y, toe.z], [toe.x + 0.012, toe.y - 0.002, toe.z + way * 0.007], [toe.x + 0.018, toe.y - 0.012, toe.z + way * 0.009]), 0.0026, 0.0006, 0, 8), shell, inner)
       const spur = ankle.clone().lerp(knee, 0.04)
-      add(limb((u) => spur.clone().add(new THREE.Vector3(u * 0.02, -u * 0.026, 0)), 0.0022, 0.0005, 0, 6), amber)
+      add(limb((u) => spur.clone().add(new THREE.Vector3(u * 0.02, -u * 0.026, 0)), 0.0022, 0.0005, 0, 6), amber, inner)
     })
   }
   // Bristles, lying backwards.
   const count = Math.round(900 * detail)
   const bristles = new THREE.InstancedMesh(
     new THREE.ConeGeometry(0.0011, 1, 5, 3).translate(0, 0.5, 0),
-    enrich(new THREE.MeshStandardMaterial({ color: "#ffcf87", roughness: 0.4 }), { vertex: "transformed.x -= position.y * position.y * 0.0;", fragment: "totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * 0.14;" }),
+    new THREE.MeshStandardMaterial({ color: "#6e4526", roughness: 0.75 }),
     count,
   )
   const [turn, up, normal, matrix] = [new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Matrix4()]
@@ -186,7 +196,14 @@ export function createAnt({ detail }: Quality): Thing {
     update: ({ time }) => {
       antennae.forEach((antenna, i) => antenna.rotation.set(Math.sin(time * 2.1 + i * 1.8) * 0.16, Math.sin(time * 1.4 + i * 2.6) * 0.22, Math.sin(time * 2.7 + i) * 0.13))
       head.rotation.y = Math.sin(time * 0.8) * 0.09
-      ant.position.y = -0.31 + Math.sin(time * 1.6) * 0.004
+    },
+    walk: (steps) => {
+      for (const { leg, side, turn } of limbs) {
+        const phase = (steps + turn) * Math.PI
+        leg.rotation.y = Math.cos(phase) * 0.2 * side
+        leg.rotation.x = -Math.max(0, Math.sin(phase)) * 0.16 * side
+      }
+      ant.position.y = 0.257 + Math.abs(Math.sin(steps * Math.PI)) * 0.006
     },
   }
 }
@@ -266,12 +283,10 @@ function strike(): THREE.CanvasTexture {
   return texture
 }
 
-/** One euro, two metals. */
+/** One euro, two metals, lying flat. */
 export function createCoin({ detail }: Quality): Thing {
   const group = new THREE.Group()
   const coin = new THREE.Group()
-  coin.position.set(0.5, -0.26, -0.14)
-  coin.rotation.set(0.2, 0.7, 0.05, "XYZ")
   group.add(coin)
   const [radius, thick] = [0.5, 0.1]
   const relief = keep(group, strike())
@@ -304,10 +319,5 @@ export function createCoin({ detail }: Quality): Thing {
   const mesh = new THREE.Mesh(mergeGeometries([side, ...faces].map((part) => part.toNonIndexed())), metal())
   mesh.castShadow = mesh.receiveShadow = true
   coin.add(mesh)
-  return {
-    group,
-    update: ({ time }) => {
-      coin.rotation.x = 0.2 + Math.sin(time * 0.4) * 0.03
-    },
-  }
+  return { group }
 }

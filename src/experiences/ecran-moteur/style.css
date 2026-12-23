@@ -49,7 +49,7 @@ body {
   position: absolute;
   z-index: -1;
   inset: 0.2rem -1.6rem -0.9rem;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.4) 60%, transparent);
 }
 
 .mark strong {
@@ -66,6 +66,11 @@ body {
   z-index: -1;
   inset: 0;
   background: linear-gradient(90deg, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.34) 24%, transparent 46%), linear-gradient(0deg, rgb(0 0 0 / 0.6), transparent 9rem);
+}
+
+/* Outside, there is more light than among atoms. */
+.engine.is-outside::before {
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.55) 26%, transparent 54%), linear-gradient(0deg, rgb(0 0 0 / 0.72), transparent 11rem), linear-gradient(180deg, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.5) 3.5rem, transparent 7.5rem);
 }
 
 .reading {
@@ -220,6 +225,10 @@ body {
 @media (max-width: 47.49rem) {
   .engine::before {
     background: linear-gradient(180deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.42) 32%, transparent 42%), linear-gradient(0deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.4) 11rem, transparent 17rem);
+  }
+
+  .engine.is-outside::before {
+    background: linear-gradient(180deg, rgb(0 0 0 / 0.86), rgb(0 0 0 / 0.66) 24%, transparent 40%), linear-gradient(0deg, rgb(0 0 0 / 0.86), rgb(0 0 0 / 0.66) 11rem, transparent 17rem);
   }
 
   .engine {

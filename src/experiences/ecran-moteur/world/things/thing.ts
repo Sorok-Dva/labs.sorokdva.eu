@@ -10,12 +10,17 @@ export interface Moment {
   progress: number
 }
 
-/** Something to cross: it goes from x = 0 to x = 1, under the way, that runs along y = 0 and z = 0. */
+/**
+ * Something to cross, one unit long. The small ones go from x = 0 to x = 1, under the way, that runs along y = 0 and z = 0.
+ * The others stand on the ground, at y = 0.
+ */
 export interface Thing {
   group: THREE.Group
   /** A light it carries, where it is in the thing. There is only one for the whole world: adding some would rebuild every material. */
   lamp?: { at: THREE.Vector3; color: string; power: number }
   update?: (moment: Moment) => void
+  /** For what has legs: how many steps it has taken. */
+  walk?: (steps: number) => void
 }
 
 export interface Quality {
