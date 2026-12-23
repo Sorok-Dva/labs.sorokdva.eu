@@ -92,6 +92,8 @@ export class Thing {
   seenFrom: number | null = null
   /** When its name is clicked once it is lit: a note, a push, anything short. */
   touch: (() => void) | null = null
+  /** When a precise point of it is pressed. Returns whether something was there. `isSliding`: without having let go. */
+  press: ((hit: THREE.Intersection, isSliding: boolean) => boolean) | null = null
   readonly reveal: Reveal
   private readonly world: World
 
@@ -145,11 +147,26 @@ export class Thing {
 /** Something that can be asked for. */
 export interface Action {
   /** What it brings, which is not there the rest of the time. */
-  brings: string
+  brings?: string
+  /** Only offered to whoever stands in one of these spots. */
+  near?: readonly string[]
   isOn: () => boolean
+  /** What the button says. Without a word, there is no button. */
   text: () => string
   /** Does it, or undoes it. Returns what there is to say. */
   act: (prepare: () => Promise<void>) => Promise<string>
+}
+
+export interface Spot {
+  position: THREE.Vector3
+  target: THREE.Vector3
+  fov: number
+  /** Proportions it is composed for. */
+  wide?: number
+  /** How much closer the wheel can go: 0.5 is half the distance. */
+  closest?: number
+  /** What one looks at from there. */
+  detail?: THREE.Vector3
 }
 
 export interface View {
@@ -169,6 +186,8 @@ export interface View {
   entry?: { position: THREE.Vector3; target: THREE.Vector3 }
   /** Where the wheel goes on from there: closer and closer. Dragging then turns all around. */
   closer?: { position: THREE.Vector3; target: THREE.Vector3; fov: number; /** From 0, far away, to 1. */ reached: number }[]
+  /** Where to stand to see one thing from close up. They may move. */
+  spots: Map<string, Spot>
   /** Height of the ground, which nobody goes under. */
   floor?: (x: number, z: number) => number
 }
@@ -179,12 +198,20 @@ export class World {
   readonly things = new Map<string, Thing>()
   readonly common = { uPools: { value: Array.from({ length: MOST_POOLS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uEverywhere: { value: 0 }, uDark: { value: new THREE.Color(0) } }
   /** Where to look at it from. */
-  readonly view: View = { position: new THREE.Vector3(0, 0, 10), target: new THREE.Vector3(), fov: 40, sway: 1, wide: 1.2, tall: 0.62, near: 0.05, far: 1200, isInside: false }
+  readonly view: View = { position: new THREE.Vector3(0, 0, 10), target: new THREE.Vector3(), fov: 40, sway: 1, wide: 1.2, tall: 0.62, near: 0.05, far: 1200, isInside: false, spots: new Map() }
   /** Everything is too bright instead of too dark: outlines are grey on white, and naming things brings their colours. */
   isWhite = false
   /** Brush strokes instead of a smooth picture. */
   isPainted = false
   bloom = 0.3
+  /** A black that falls over everything, from 0 to 1. */
+  veil = 0
+  /** What is lent light for a while, without having been named. */
+  lends: ((key: string) => boolean | null) | null = null
+  /** Something is being played: whatever is still hidden can wait. */
+  isShowing = false
+  /** Everybody has left: whatever was being played stops. */
+  rest: () => void = () => {}
   /** What is heard in there, for whoever has turned the sound on. */
   music: string | null = null
   /** What can be asked for here, with a button or by naming what comes with it. */
@@ -249,7 +276,7 @@ export class World {
   advance(dt: number, time: number, isLit: (key: string) => boolean): void {
     let i = 0
     for (const thing of this.things.values()) {
-      const goal = isLit(thing.key) ? 1 : 0
+      const goal = (this.lends?.(thing.key) ?? isLit(thing.key)) ? 1 : 0
       thing.lit = goal ? Math.min(1, thing.lit + dt / 1.5) : Math.max(0, thing.lit - dt / 0.6)
       thing.group.visible = thing.lit > 0
       const eased = thing.lit * thing.lit * (3 - 2 * thing.lit)

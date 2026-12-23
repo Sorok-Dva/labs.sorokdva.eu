@@ -178,6 +178,27 @@ export class Stage {
     })
   }
 
+  /** Of the same kind as the real picture, or nothing would be gained. */
+  private readonly backstage = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 4 })
+  /** Draws something once where nobody sees it. The first time is always slow, however well it has been prepared. */
+  rehearse(object: THREE.Object3D): void {
+    const { renderer } = this
+    const before = new Map<THREE.Object3D, [isVisible: boolean, isCulled: boolean]>()
+    object.traverse((part) => {
+      before.set(part, [part.visible, part.frustumCulled])
+      Object.assign(part, { visible: true, frustumCulled: false })
+    })
+    // It is lent to an empty scene, without leaving its own.
+    const alone = new THREE.Scene()
+    alone.children.push(object)
+    const target = renderer.getRenderTarget()
+    renderer.setRenderTarget(this.backstage)
+    renderer.render(alone, this.camera)
+    renderer.setRenderTarget(target)
+    alone.children.length = 0
+    for (const [part, [visible, frustumCulled]] of before) Object.assign(part, { visible, frustumCulled })
+  }
+
   private fit(): void {
     const canvas = this.renderer.domElement
     const [width, height] = [canvas.clientWidth, canvas.clientHeight]
