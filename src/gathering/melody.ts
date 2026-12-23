@@ -33,6 +33,7 @@ export function noteOf(light: number, at: number): number {
 
 /** Small bells in a large room, only for whoever has turned the sound on. */
 export class Bells {
+  isHushed = false
   private room: { input: GainNode; output: GainNode } | null = null
 
   private open(): { context: AudioContext; input: GainNode } | null {
@@ -59,6 +60,7 @@ export class Bells {
   }
 
   private partial(frequency: number, gain: number, attack: number, duration: number, delay: number): void {
+    if (this.isHushed) return
     const audio = this.open()
     if (!audio) return
     const { context, input } = audio
