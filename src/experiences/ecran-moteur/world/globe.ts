@@ -19,7 +19,7 @@ const VERTEX = "varying vec3 vAt; void main() { vAt = position; gl_Position = pr
 const GROUND = /* glsl */ `
 uniform sampler2D ground; uniform sampler2D lights; uniform sampler2D clouds; uniform sampler2D europe; uniform sampler2D europeLights;
 uniform sampler2D france; uniform sampler2D franceLights; uniform sampler2D franceHeights; uniform sampler2D outline;
-uniform vec3 eye; uniform vec3 sun; uniform float time; uniform float height; uniform float country; varying vec3 vAt;
+uniform vec3 eye; uniform vec3 sun; uniform float time; uniform float height; uniform float country; uniform float lit; varying vec3 vAt;
 ${NOISE}
 ${STREETS}
 float inside(vec2 at, float soft) { vec2 e = smoothstep(vec2(0.0), vec2(soft), at) * smoothstep(vec2(0.0), vec2(soft), 1.0 - at); return e.x * e.y; }
@@ -74,9 +74,10 @@ void main() {
   float night = 1.0 - smoothstep(0.04, 0.26, day);
   // From low enough, the lights are streets.
   float low = smoothstep(0.036, 0.009, height) * isFrance;
-  vec3 lit = lamp * (town * town * mix(1.9, 4.0, smoothstep(0.03, 0.2, height)) + town * 0.35) * grain;
-  if (low > 0.0) { vec2 km = (deg - vec2(2.2525, 48.8575)) * vec2(73.2, 111.2); lit = mix(lit, streets(km, smoothstep(0.04, 0.70, town), length(fwidth(km)) * 0.7) * mix(1.7, 0.8, smoothstep(0.02, 0.006, height)), low); }
-  color += lit * night * (1.0 - cloudy * 0.8);
+  vec3 glow = lamp * (town * town * mix(1.9, 4.0, smoothstep(0.03, 0.2, height)) + town * 0.35) * grain;
+  if (low > 0.0) { vec2 km = (deg - vec2(2.2525, 48.8575)) * vec2(73.2, 111.2); glow = mix(glow, streets(km, smoothstep(0.04, 0.70, town), length(fwidth(km)) * 0.7) * mix(1.7, 0.8, smoothstep(0.02, 0.006, height)), low); }
+  // One town after the other, for the film: the largest ones first.
+  color += glow * night * (1.0 - cloudy * 0.8) * smoothstep(1.0 - lit, 1.06 - lit * 0.9, town * 0.85 + noise(n * 60.0) * 0.15 + 0.02);
   // The country itself stands out a little from its neighbours, as on a map.
   color *= mix(1.0, mix(mix(0.42, 1.0, sea), 1.22, border.r), country);
   color += vec3(0.62, 0.80, 1.0) * border.g * country * 0.30;
@@ -138,7 +139,7 @@ export class Globe {
   private readonly uniforms = {
     ground: { value: readMap("earthGround") }, lights: { value: readMap("earthLights") }, clouds: { value: readMap("earthClouds") }, europe: { value: readMap("europeGround") }, europeLights: { value: readMap("europeLights") },
     france: { value: readMap("franceGround") }, franceLights: { value: readMap("franceLights") }, franceHeights: { value: readMap("franceHeights") }, outline: { value: drawOutline() },
-    eye: { value: new THREE.Vector3(0, 0, 3) }, sun: { value: new THREE.Vector3(1, 0, 0) }, time: { value: 0 }, height: { value: 1 }, country: { value: 0 },
+    eye: { value: new THREE.Vector3(0, 0, 3) }, sun: { value: new THREE.Vector3(1, 0, 0) }, time: { value: 0 }, height: { value: 1 }, country: { value: 0 }, lit: { value: 1 },
   }
 
   constructor(detail: number) {
@@ -152,8 +153,9 @@ export class Globe {
     this.group.add(ground, air)
   }
 
-  /** `eye` is where the eye is, in the space of the globe, and `sun` where the light comes from. `country` lights up the outline of France. */
-  update(eye: THREE.Vector3, sun: THREE.Vector3, time: number, country: number): void {
+  /** `eye` is where the eye is, in the space of the globe, and `sun` where the light comes from. `country` lights up the outline of France, `lit` is the share of the towns that have their lights on. */
+  update(eye: THREE.Vector3, sun: THREE.Vector3, time: number, country: number, lit: number): void {
+    this.uniforms.lit.value = lit
     this.uniforms.eye.value.copy(eye)
     this.uniforms.sun.value.copy(sun)
     this.uniforms.time.value = time

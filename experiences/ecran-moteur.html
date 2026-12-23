@@ -24,6 +24,17 @@
       <fieldset class="guesses" id="guesses">
         <legend id="question"></legend>
       </fieldset>
+      <div class="offer" id="offer">
+        <button type="button" class="button" id="lie-back">
+          <svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1 0.8 11.4 7 1 13.2Z" /></svg>
+          <span data-en="Watch it all, hands off">Tout regarder sans rien toucher</span>
+        </button>
+        <p id="offer-detail"></p>
+      </div>
+      <div class="film" id="film" aria-hidden="true">
+        <p class="film-clock"><strong id="film-clock"></strong> <span id="film-since"></span></p>
+        <p class="film-line" id="film-line"></p>
+      </div>
       <div class="controls" id="controls">
         <label class="device" id="device-line">
           <span data-en="You are reading this on">Vous lisez ceci sur</span>
@@ -31,7 +42,10 @@
         </label>
         <div class="time" id="time" hidden>
           <button type="button" class="button hurry" id="hurry"></button>
-          <p class="clock">
+          <button type="button" class="button main" id="watch" hidden></button>
+          <button type="button" class="button main" id="pause" hidden></button>
+          <button type="button" class="button is-quiet" id="auto"></button>
+          <p class="clock" id="clock-line">
             <strong id="clock"></strong>
             <span id="rate"></span>
           </p>

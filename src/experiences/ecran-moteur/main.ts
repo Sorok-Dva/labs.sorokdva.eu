@@ -15,6 +15,9 @@ import type { Mark, Marks, Scene, World } from "./world/world.ts"
 import { TRUE_SCALE } from "./atlas.ts"
 import { AGE, courseTo, limitOf } from "./expansion.ts"
 import { type MomentId, type Pause, Rewind } from "./rewind.ts"
+import { Autopilot, readingTime, Stillness } from "./autopilot.ts"
+import type { Film } from "./film/film.ts"
+import { canFillScreen, fillScreen, giveScreenBack, isScreenFull, onScreenChange } from "./fullscreen.ts"
 import { type DeviceId, DEVICES, fullAcceleration, type Landmark, LANDMARKS, lastCrossed, lightPower, luminance, nextToCross, screenArea, sizeOf, SUN_PRESSURE, thrustOf, timeToCover } from "./thrust.ts"
 import { PLACES_TO_STOP, type Stop, Voyage, YEAR } from "./voyage.ts"
 import { CROSSED, describeTrip, DEVICE_WORDS, formatAge, formatClock, formatDistance, formatSpan, formatSpeed, NAMES, SEEN } from "./words.ts"
@@ -47,6 +50,10 @@ mountChrome({
     t(
       "Le décor est celui d’aujourd’hui et ne vieillit pas en route. Passé un million d’années, le calcul tient compte de l’espace qui grandit et de la lumière, que rien ne dépasse. À la fin, ce n’est plus un trajet : la lumière met du temps à venir, donc regarder très loin, c’est regarder il y a très longtemps.",
       "The scenery is the one of today, and does not grow old on the way. Past a million years, the calculation takes into account the growth of space and the speed of light, which nothing exceeds. The end is no longer a trip: light takes time to arrive, so looking very far is looking a very long time ago.",
+    ),
+    t(
+      "Le film de la fin est dessiné lui aussi : personne n’était là pour prendre des photos. Les dates viennent des mesures actuelles, et chaque « sans doute » est là où les scientifiques hésitent encore.",
+      "The film at the end is drawn too: nobody was there to take pictures. Its dates come from current measurements, and each “probably” is where scientists still hesitate.",
     ),
     t(
       "Quant à cette page, elle est presque noire. L’écran que vous regardez pousse donc à peine : pour partir, il faudra l’allumer davantage.",
@@ -86,6 +93,9 @@ const CAPTIONS: Captions = {
 const INK = "#ffffff"
 const GROUND = "#000000"
 
+/** What the whole way takes at the most when nobody touches anything. */
+const MINUTES = 8
+
 /** Only pressed for a moment: the button then stays down by itself. */
 const TAP = 260
 /** A stop is noticed before the visitor lets go: the same press must not start again. */
@@ -106,6 +116,10 @@ const rate = byId("rate")
 const engineSwitch = byId<HTMLButtonElement>("switch")
 const share = byId<HTMLButtonElement>("share")
 const again = byId<HTMLButtonElement>("again")
+const watch = byId<HTMLButtonElement>("watch")
+const pause = byId<HTMLButtonElement>("pause")
+const auto = byId<HTMLButtonElement>("auto")
+const filmLine = byId("film-line")
 
 /** Names written next to the start and to the finish line. */
 const startMark = createMark()
@@ -120,6 +134,26 @@ let voyage = new Voyage()
 let stop: Stop | Pause | null = null
 /** Once the device can go no further, the eye goes on without it. */
 let rewind: Rewind | null = null
+/** The last place where time stopped by itself. */
+let lastStop: Stop | Pause | null = null
+/** The film that follows, and what plays it: loaded near the end only. */
+let film: Film | null = null
+let projector: typeof import("./film/film.ts") | null = null
+let isProjectorBroken = false
+/** The film has been asked for, and the lights are going down. */
+let isAwaited = false
+/** How much of the picture is seen: it goes dark before the film. */
+let curtain = 1
+/** The film has been seen to the end. */
+let hasSeenItAll = false
+/** Past the question. */
+let isUnderway = false
+/** For whoever would rather watch than drive. */
+const autopilot = new Autopilot()
+const stillness = new Stillness()
+let isPaused = false
+/** Whatever plays has been asked to be quiet, for as long as it is held. */
+let isSilent = false
 let stoppedAt = -Infinity
 /** The world in three dimensions, once it is there. */
 let world: World | null = null
@@ -154,7 +188,7 @@ const acceleration = (): number => fullAcceleration(device) * luminance(grey)
 
 /** The screen has to stay on for the engine to run. */
 async function keepAwake(): Promise<void> {
-  const isWanted = isOn && !document.hidden
+  const isWanted = isUnderway && (isOn || isWatching()) && !document.hidden
   if (!isWanted) {
     void wakeLock?.release().catch(() => {})
     wakeLock = null
@@ -167,14 +201,18 @@ async function keepAwake(): Promise<void> {
     }
   }
 }
-document.addEventListener("visibilitychange", () => void keepAwake())
+document.addEventListener("visibilitychange", () => {
+  // Nothing moves in a hidden tab: nothing should be heard either.
+  if (document.hidden) film?.hush()
+  void keepAwake()
+})
 
 // Time can be hurried, as long as the button is down
 
-const isHurrying = (): boolean => isPressed || isLatched
+const isHurrying = (): boolean => autopilot.isOn || isPressed || isLatched
 
 function press(): void {
-  if (isPressed || guess === null || performance.now() - stoppedAt < GUARD) return
+  if (isPressed || !isUnderway || autopilot.isOn || performance.now() - stoppedAt < GUARD) return
   if (isLatched) {
     isLatched = false
     return
@@ -205,7 +243,7 @@ hurry.addEventListener("click", (event) => {
   letGo()
 })
 function isHurryKey(event: KeyboardEvent): boolean {
-  if (document.querySelector("dialog[open]") || guess === null || hurry.hidden) return false
+  if (document.querySelector("dialog[open]") || !isUnderway || hurry.hidden) return false
   return event.target === hurry ? event.key === " " || event.key === "Enter" : event.key === " " && (event.target === document.body || event.target === canvas)
 }
 addEventListener("keydown", (event) => {
@@ -224,19 +262,20 @@ addEventListener("blur", () => letGo(false))
 
 function open(): void {
   voyage = new Voyage()
-  guess = stop = rewind = null
-  isOn = wasCut = isPressed = isLatched = false
+  guess = stop = lastStop = rewind = null
+  isUnderway = isOn = wasCut = isPressed = isLatched = false
+  endFilm()
+  autopilot.isOn = isPaused = hasSeenItAll = false
+  curtain = 1
   launch = drift = toastUntil = 0
   scale = null
   world?.clear()
   goal = LANDMARKS[0]
   crowd.textContent = ""
   byId("milestone").textContent = ""
-  engine.dataset.phase = "opening"
-  guesses.hidden = false
-  byId("device-line").hidden = false
-  byId("time").hidden = byId("actions").hidden = true
   introduce()
+  arrange()
+  void giveScreenBack()
   void keepAwake()
 }
 
@@ -255,29 +294,25 @@ function answer(id: GuessId): void {
   guess = id
   recordOnce(QUESTION, id)
   void readCensus()
-  isOn = true
-  engine.dataset.phase = "travel"
-  guesses.hidden = true
-  byId("device-line").hidden = true
-  byId("time").hidden = byId("actions").hidden = false
-  share.hidden = again.hidden = true
-  hurry.hidden = engineSwitch.hidden = false
-  hurry.focus({ preventScroll: true })
+  setOff()
+}
+
+function setOff(): void {
+  isUnderway = isOn = true
   lastWritten = -Infinity
+  arrange()
+  mainButton()?.focus({ preventScroll: true })
   playNoise({ frequency: 700, duration: 0.5, gain: 0.35, q: 0.7 })
   void keepAwake()
 }
 
 function leaveStop(): void {
   if (!stop) return
-  if (stop === "web") {
-    rewind = new Rewind()
-    engineSwitch.hidden = true
-  }
+  if (stop === "web") rewind = new Rewind()
   stop = null
   crowd.textContent = ""
-  engine.dataset.phase = "travel"
   lastWritten = -Infinity
+  arrange()
 }
 
 const CHORDS: Record<Stop | Pause, number[]> = {
@@ -292,22 +327,23 @@ const CHORDS: Record<Stop | Pause, number[]> = {
 }
 
 function halt(reached: Stop | Pause): void {
-  stop = reached
+  stop = lastStop = reached
   stoppedAt = performance.now()
   isPressed = isLatched = false
   toastUntil = 0
-  engine.dataset.phase = "stop"
   engine.classList.remove("is-toasting")
-  share.hidden = false
-  again.hidden = reached === "year"
-  hurry.hidden = reached === "beginning"
-  if (reached === "beginning") again.focus({ preventScroll: true })
   CHORDS[reached].forEach((frequency, i) => setTimeout(playTone, i * 130, { frequency, duration: 1.8, gain: 0.14 }))
   tellStop(reached)
+  arrange()
+  autopilot.rest(readingTime(byId("milestone").textContent))
+  if (reached === "beginning") mainButton()?.focus({ preventScroll: true })
+  // The end is near enough for the film to be worth its weight. Nothing moves here: nobody will notice.
+  if (reached === "galaxy" || reached === "web") void prepareFilm()
 }
 
 /** What the visitor had said, against what happened. */
 function judge(): string {
+  if (guess === null) return ""
   const whole = fullAcceleration(device)
   if (guess === "town") return wasCut ? t("Vous aviez dit : d’une ville à une autre.", "You had said: from one town to another.") : t("Vous aviez dit : d’une ville à une autre. Bien vu.", "You had said: from one town to another. Well spotted.")
   if (guess === "nothing") return t(`Vous aviez dit : nulle part. ${It()} bougeait déjà avant que la page soit toute blanche.`, "You had said: nowhere. It was already moving before the page had turned all white.")
@@ -414,6 +450,185 @@ deviceSelect.addEventListener("change", () => {
   introduce()
 })
 
+// Watching, rather than driving
+
+const isFilmOn = (): boolean => isAwaited || (!!film && !film.isOver)
+const isWatching = (): boolean => autopilot.isOn || isFilmOn()
+/** Also while a sheet covers the page. */
+const isHeld = (): boolean => isPaused || !!document.querySelector("dialog[open]")
+const canShowFilm = (): boolean => !isProjectorBroken && !!(world ?? context)
+
+/** One click, then nothing left to do. */
+function lieBack(): void {
+  autopilot.isOn = isOn = true
+  isPaused = isPressed = isLatched = false
+  hasHurried = true
+  // The text of this stop has already been seen.
+  if (stop) autopilot.rest(1.2)
+  void fillScreen()
+  if (!isUnderway) return setOff()
+  lastWritten = -Infinity
+  arrange()
+  void keepAwake()
+}
+
+/** Gives the controls back, wherever the journey is. */
+function takeOver(): void {
+  autopilot.isOn = isPaused = false
+  lastWritten = -Infinity
+  void giveScreenBack()
+  arrange()
+}
+
+/** Fetched and made only once, however many times it is asked for. */
+let preparation: Promise<void> | null = null
+const prepareFilm = (): Promise<void> => (preparation ??= loadFilm())
+
+async function loadFilm(): Promise<void> {
+  try {
+    const [module] = await Promise.all([import("./film/film.ts"), world?.openCinema()])
+    projector = module
+  } catch (error) {
+    if (import.meta.env.DEV) console.warn(error)
+    isProjectorBroken = true
+    arrange()
+  }
+}
+
+/** The lights go down first. */
+function askForFilm(): void {
+  if (isAwaited) return
+  isAwaited = true
+  isPaused = false
+  void prepareFilm()
+  arrange()
+  void keepAwake()
+}
+
+function endFilm(): void {
+  film?.close()
+  film = null
+  isAwaited = false
+}
+
+/** Back to the last stop of the journey. */
+function leaveFilm(): void {
+  endFilm()
+  autopilot.isOn = isPaused = false
+  curtain = 0
+  void giveScreenBack()
+  tellStop("beginning")
+  arrange()
+}
+
+function raiseCurtain(dt: number): void {
+  curtain = clamp(curtain + (isAwaited ? -dt / 1.1 : dt / 0.8), 0, 1)
+  if (!isAwaited || curtain > 0) return
+  if (isProjectorBroken) return leaveFilm()
+  if (!projector || (world && !world.hasCinema)) return
+  film?.close()
+  film = new projector.Film()
+  isAwaited = false
+  // The first pictures are black.
+  curtain = 1
+}
+
+function tellEnd(): void {
+  if (!projector) return
+  hasSeenItAll = true
+  autopilot.isOn = isPaused = false
+  headline.textContent = projector.LAST_WORDS.headline
+  first.textContent = projector.LAST_WORDS.first
+  second.textContent = crowd.textContent = ""
+  byId("milestone").textContent = `${headline.textContent} ${first.textContent}`
+  arrange()
+  mainButton()?.focus({ preventScroll: true })
+  void keepAwake()
+}
+
+function togglePause(): void {
+  isPaused = !isPaused
+  arrange()
+}
+
+const phaseNow = (): "opening" | "travel" | "stop" | "film" | "end" => (!isUnderway ? "opening" : isFilmOn() ? "film" : film ? "end" : stop ? "stop" : "travel")
+
+/** The one button that matters the most at this point. */
+const mainButton = (): HTMLButtonElement | undefined => [hurry, watch, pause, again].find((button) => !button.closest("[hidden]"))
+
+/** Puts the right buttons on the page. */
+function arrange(): void {
+  const phase = phaseNow()
+  const held = document.activeElement
+  const isDriving = !isWatching() && (phase === "travel" || phase === "stop")
+  const isLast = stop === "beginning"
+  engine.dataset.phase = phase
+  engine.classList.toggle("is-watched", isWatching())
+  guesses.hidden = byId("offer").hidden = byId("device-line").hidden = phase !== "opening"
+  byId("time").hidden = phase === "opening"
+  byId("clock-line").hidden = phase === "film" || phase === "end"
+  hurry.hidden = !isDriving || isLast
+  watch.hidden = !((isDriving && isLast && canShowFilm()) || phase === "end")
+  pause.hidden = !isWatching()
+  auto.hidden = phase === "end" ? !isScreenFull() : isDriving && isLast
+  byId("actions").hidden = !isDriving && phase !== "end"
+  engineSwitch.hidden = !isDriving || !!rewind
+  share.hidden = !lastStop
+  again.hidden = !lastStop || (lastStop === "year" && phase !== "end")
+  watch.textContent = phase === "end" ? t("Revoir le film", "Watch the film again") : t("Voir la suite, jusqu’à vous", "See what came next, up to you")
+  pause.textContent = isPaused ? t("Reprendre", "Resume") : t("Pause", "Pause")
+  auto.textContent = phase === "end" ? t("Quitter le plein écran", "Leave full screen") : phase === "film" ? t("Quitter le film", "Leave the film") : autopilot.isOn ? t("Reprendre les commandes", "Take the controls") : t("Automatique", "Automatic")
+  hurry.textContent = nameHurry()
+  // A button that goes away hands its place over to the one that matters.
+  if (held instanceof HTMLElement && held !== document.body && held.closest("[hidden]")) mainButton()?.focus({ preventScroll: true })
+}
+
+byId("lie-back").addEventListener("click", lieBack)
+watch.addEventListener("click", askForFilm)
+pause.addEventListener("click", togglePause)
+auto.addEventListener("click", () => {
+  const phase = phaseNow()
+  if (phase === "end") void giveScreenBack()
+  else if (phase === "film") leaveFilm()
+  else if (autopilot.isOn) takeOver()
+  else lieBack()
+})
+byId("offer-detail").textContent = canFillScreen
+  ? t(`En plein écran, en moins de ${MINUTES} minutes : jusqu’au Big Bang, et retour.`, `Full screen, in under ${MINUTES} minutes: to the Big Bang, and back.`)
+  : t(`En moins de ${MINUTES} minutes : jusqu’au Big Bang, et retour.`, `In under ${MINUTES} minutes: to the Big Bang, and back.`)
+
+/** Any sign of life brings the buttons back. */
+const stir = (): void => {
+  stillness.stir(performance.now() / 1000)
+  document.body.classList.remove("is-asleep")
+}
+let pointerAt = ""
+addEventListener("pointermove", ({ screenX, screenY }) => {
+  // Browsers also say that the pointer moves when it is the page that does.
+  if (pointerAt !== (pointerAt = `${screenX} ${screenY}`)) stir()
+})
+for (const gesture of ["pointerdown", "keydown", "wheel", "focusin"]) addEventListener(gesture, stir, { passive: true })
+
+/** The browser takes the first Escape for itself, to give the screen back. */
+let screenLostAt = -Infinity
+onScreenChange(() => {
+  if (!isScreenFull()) screenLostAt = performance.now()
+  stir()
+  arrange()
+})
+addEventListener("keydown", (event) => {
+  if (!isWatching() || event.repeat || document.querySelector("dialog[open]")) return
+  if (event.key === "Escape" && !isScreenFull() && performance.now() - screenLostAt > 400) {
+    if (isFilmOn()) leaveFilm()
+    else takeOver()
+  } else if (event.key === " " && !(event.target as Element).closest?.("button, a, select, input")) {
+    event.preventDefault()
+    togglePause()
+  }
+})
+/** A tap on the picture, and not at the end of a press that began elsewhere. */
+canvas.addEventListener("click", () => isWatching() && togglePause())
+
 // Writing
 
 function describeRate(): string {
@@ -451,7 +666,8 @@ function writeClock(): void {
 }
 
 function write(time: number): void {
-  if (guess === null || stop || time - lastWritten < 0.08) return
+  if (isFilmOn()) return writeFilm()
+  if (!isUnderway || film || stop || time - lastWritten < 0.08) return
   lastWritten = time
   const { distance, speed, elapsed } = voyage
   writeClock()
@@ -478,6 +694,21 @@ function write(time: number): void {
     : t(`Plus rien ne pousse, mais rien ne freine : ${it()} continue à ${formatSpeed(speed)}. Ensuite : ${NAMES[next.id]}, dans ${left}.`, `Nothing pushes any more, but nothing brakes either: it goes on at ${formatSpeed(speed)}. Next: ${NAMES[next.id]}, in ${left}.`)
 }
 
+/** Only what has changed: the page has better things to do. */
+function put(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text
+}
+
+function writeFilm(): void {
+  // Nothing is said while the lights go down.
+  const { clock: age, since, text, presence } = (!isAwaited && film?.caption) || { clock: "", since: "", text: "", presence: 0 }
+  put(byId("film-clock"), age)
+  put(byId("film-since"), since)
+  put(filmLine, text)
+  if (text) put(byId("milestone"), text)
+  filmLine.style.opacity = presence.toFixed(2)
+}
+
 /** What is seen is the light that has just arrived: the further it comes from, the younger the universe it left. */
 function writeMoment(gaze: Rewind): void {
   const { age, moment } = gaze
@@ -492,11 +723,28 @@ function writeMoment(gaze: Rewind): void {
 // The picture
 
 function advance(dt: number): void {
+  raiseCurtain(dt)
   // Bright, but never all at once.
   grey += clamp(Number(isOn) - grey, -dt / 1.2, dt / 1.6)
-  if (guess === null) return
+  if (!isUnderway) return
   launch = Math.min(1, launch + dt / (reducedMotion ? 0.01 : 2))
-  if (stop) return
+  if (isWatching() && isHeld()) {
+    if (!isSilent) film?.hush()
+    isSilent = true
+    return
+  }
+  isSilent = false
+  if (film) {
+    if (!isAwaited && film.advance(dt)) tellEnd()
+    return
+  }
+  if (stop) {
+    if (!autopilot.wait(dt) || isAwaited) return
+    if (stop === "beginning" && canShowFilm()) askForFilm()
+    else if (stop === "beginning") takeOver()
+    else leaveStop()
+    return
+  }
   if (rewind) {
     const { reached: moment, pause } = rewind.advance(dt, isHurrying())
     if (pause) halt(pause)
@@ -513,7 +761,7 @@ function measureBox(dt: number): Box {
   const { width } = size
   const isNarrow = width < 760
   const text = byId("reading").getBoundingClientRect()
-  const under = (guess === null && isNarrow ? guesses : controls).getBoundingClientRect()
+  const under = (!isUnderway && isNarrow ? guesses : controls).getBoundingClientRect()
   const wanted: Box = isNarrow
     ? { x: 0, y: text.bottom + 6, width, height: Math.max(150, under.top - 14 - text.bottom) }
     : { x: width * 0.38, y: 68, width: width * 0.62, height: Math.max(180, under.top - 80) }
@@ -523,7 +771,7 @@ function measureBox(dt: number): Box {
 }
 
 /** Before the engine starts, the page is already lit: it is the one of the story. */
-const pageLight = (): number => (guess === null ? 1 : Math.max(luminance(grey), isOn ? 1 - launch : 0))
+const pageLight = (): number => (!isUnderway ? 1 : Math.max(luminance(grey), isOn ? 1 - launch : 0))
 
 function currentView(time: number): View {
   return { device, distance: voyage.distance, goal, scale: scale ?? 1, light: pageLight(), isDark: true, time: reducedMotion ? 0.4 : time, launch, ink: INK, ground: GROUND, rewind: rewind?.position ?? 0 }
@@ -589,10 +837,28 @@ function render(dt: number, time: number): void {
   goal = currentGoal()
   engine.classList.toggle("is-outside", voyage.distance > TRUE_SCALE)
   hurry.style.setProperty("--push", clamp((rewind ?? voyage).hurriedFor / 9, isHurrying() ? 0.25 : 0, 1).toFixed(2))
-  if (world) {
+  let sight = curtain
+  if (film) {
+    const home = film.wayHome(reducedMotion)
+    sight *= home.sight
+    for (const mark of [startMark, finishMark]) mark.style.opacity = "0"
+    if (world) world.screen(film.reel, film.time, { ...currentScene(time), ...streetAt(home), time: film.time }, wideBox(), dt)
+    else if (context) projector?.paintFlat(context, film.reel, canvas.width, canvas.height, device)
+  } else if (world) {
     placeMarks(world.render(currentScene(time), box, dt), dt)
   } else if (context) renderFlat(context, box, dt, time)
+  const seen = String(Math.round(sight * 1000) / 1000)
+  if (canvas.style.opacity !== seen) canvas.style.opacity = seen
+  document.body.classList.toggle("is-asleep", stillness.isStill(performance.now() / 1000, !isWatching() || isHeld()))
 }
+
+/** Nothing else to leave room for, except the last words: on a phone, they stand above the picture. */
+function wideBox(): Box {
+  const { width, height } = size
+  return width < 760 ? { x: width * 0.06, y: height * 0.2, width: width * 0.94, height: height * 0.72 } : { x: width * 0.16, y: 0, width: width * 0.84, height }
+}
+/** The street of the journey, as the film gets back to it. */
+const streetAt = ({ distance, lit, light }: ReturnType<Film["wayHome"]>) => ({ distance, light, launch: 1, haste: 0, rewind: 0, goal: "web" as const, homecoming: { lit } })
 
 /** The same journey for browsers without 3D. */
 function renderFlat(context: CanvasRenderingContext2D, box: Box, dt: number, time: number): void {
@@ -617,16 +883,22 @@ const AS_FAR_AS: Record<(typeof PLACES_TO_STOP)[number], string> = {
   web: t("à un milliard d’années-lumière", "a billion light-years away"),
 }
 
+/** What is shown to the others, from the top to the bottom, by those who have seen it all. */
+const LAYERS = [["galaxies", 0.92], ["cells", 0.6], ["cambrian", 0.42], ["dinosaurs", 0.54]] as const
+
 offerShare(share, ({ compare }) => {
-  if (guess === null) return null
+  if (!isUnderway) return null
   const { mine } = DEVICE_WORDS[device]
   const { distance, elapsed } = voyage
   const whole = fullAcceleration(device)
   const reached = PLACES_TO_STOP.findLast((id) => distance >= sizeOf(id))
   const place = distance > sizeOf("sun") && reached === "sun" ? t(`à ${formatDistance(distance)}`, `${formatDistance(distance)} away`) : reached ? AS_FAR_AS[reached] : t(`à ${formatDistance(distance)}`, `${formatDistance(distance)} away`)
   const span = tidy(formatClock(elapsed))
-  const title = stop === "beginning"
-    ? t(`Un milliard d’années-lumière avec la lumière de ${mine.replace(/^mon grand écran/, "mon écran")}, puis du regard jusqu’au commencement.`, `A billion light-years on the light of ${mine}, then by eye all the way to the beginning.`)
+  const hasAll = hasSeenItAll && stop === "beginning"
+  const title = hasAll
+    ? t("Du Big Bang à mon écran, en 110 secondes.", "From the Big Bang to my screen, in 110 seconds.")
+    : stop === "beginning"
+      ? t(`Un milliard d’années-lumière avec la lumière de ${mine.replace(/^mon grand écran/, "mon écran")}, puis du regard jusqu’au commencement.`, `A billion light-years on the light of ${mine}, then by eye all the way to the beginning.`)
     : t(`En ${span}, la lumière de ${mine.replace(/^mon grand écran/, "mon écran")} l’emmène ${place}.`, `In ${span}, the light of ${mine} takes it ${place}.`)
   return {
     file: "ecran-moteur",
@@ -635,13 +907,19 @@ offerShare(share, ({ compare }) => {
       title: t("Votre écran est un moteur", "Your screen is an engine"),
       headline: title,
       facts: [
-        { value: formatDistance((whole * YEAR ** 2) / 2, 0), label: wasCut ? t("en un an, sans couper", "in a year, never turned off") : t("au bout d’un an", "after one year") },
+        hasAll
+          ? { value: t("13,8 milliards", "13.8 billion"), label: t("d’années, pour que je lise une phrase", "years, for me to read one sentence") }
+          : { value: formatDistance((whole * YEAR ** 2) / 2, 0), label: wasCut ? t("en un an, sans couper", "in a year, never turned off") : t("au bout d’un an", "after one year") },
         { value: formatSpan(timeToCover(sizeOf("moon"), whole)), label: t("pour arriver à la Lune", "to get to the Moon") },
       ],
       crowd: compare(QUESTION),
       colors: { ground: GROUND, ink: INK, soft: "#c9c9c9", accent: INK },
       paint: (surface, { stage, format, width, height }) => {
         const fontSize = format === "link" ? 22 : 30
+        if (hasAll && world?.hasCinema && format !== "link") {
+          surface.drawImage(world.layers(LAYERS, width, Math.round(stage.height)), 0, stage.y)
+          return
+        }
         if (world) {
           const { image, ...marks } = world.photograph({ ...currentScene(4), light: 1, launch: 1, haste: 0 }, stage, width, height)
           surface.drawImage(image, 0, 0)
@@ -714,7 +992,7 @@ void openWorld()
 if (import.meta.env.DEV) {
   /** Skips ahead without a picture, as if the button were held. */
   const skipTo = (wanted: Stop | Pause): void => {
-    if (guess === null) answer("town")
+    if (!isUnderway) answer("town")
     grey = 1
     launch = 1
     for (let i = 0; i < 60 * 400 && stop !== wanted; i++) {
@@ -726,7 +1004,7 @@ if (import.meta.env.DEV) {
   }
   /** Straight to a distance, in metres. */
   const jump = (distance: number): void => {
-    if (guess === null) answer("town")
+    if (!isUnderway) answer("town")
     grey = launch = 1
     stop = rewind = null
     Object.assign(voyage, courseTo(distance, acceleration()))
@@ -738,7 +1016,22 @@ if (import.meta.env.DEV) {
     rewind = new Rewind()
     rewind.position = position
   }
-  Object.assign(window, { lab: { skipTo, jump, gaze, get isReady() { return !!world }, get isSettled() { return !!world?.isSettled(goal.id) }, answer, press, letGo, get voyage() { return voyage }, get stop() { return stop }, get goal() { return goal.id } } })
+  /** Straight to a second of the film, that then stays there. */
+  const showFilm = async (at: number): Promise<void> => {
+    if (!isUnderway) answer("town")
+    if (stop !== "beginning") {
+      rewind = new Rewind()
+      rewind.position = 9
+      halt("beginning")
+    }
+    await prepareFilm()
+    if (!projector) return
+    film ??= new projector.Film()
+    film.reel.at = film.time = at
+    isPaused = true
+    arrange()
+  }
+  Object.assign(window, { lab: { skipTo, jump, gaze, watch: showFilm, lieBack, togglePause, get film() { return film }, get isWatching() { return isWatching() }, get hasCinema() { return !!world?.hasCinema }, get isReady() { return !!world }, get isSettled() { return !!world?.isSettled(goal.id) }, answer, press, letGo, get voyage() { return voyage }, get stop() { return stop }, get goal() { return goal.id } } })
 }
 
 startLoop((dt, time) => {
