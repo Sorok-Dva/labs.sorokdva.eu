@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
@@ -146,6 +147,7 @@ function meet(genome: Genome, species: Species): Kind | null {
   const kind = kindOf(genome)
   const isNew = collection.meet(kind, genome, fullName(species), Date.now())
   if (isNew) {
+    for (const step of [2, 5, 10, 21, 42] as const) if (collection.size >= step) reach(`kinds-${step}`)
     fresh.add(kind.id)
     latest = kind
   }
@@ -468,6 +470,7 @@ function bindControls(): void {
     pointer.x = event.clientX
     pointer.y = event.clientY
     touched = true
+    reach("light")
   })
   canvas.addEventListener("pointerdown", (event) => {
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -475,6 +478,7 @@ function bindControls(): void {
     pointer.x = event.clientX
     pointer.y = event.clientY
     touched = true
+    reach("light")
   })
   for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) {
     canvas.addEventListener(type, (event) => {

@@ -65,6 +65,8 @@ export const QUESTIONS = {
   "ant-overshoot": amount(1, 3, 5, 7, 9, 12),
   // In km/h.
   "jam-slowest": amount(5, 15, 25, 35, 42, 47),
+  // What the cat decided, whatever the visitor had answered before.
+  "no-cat": choice("came", "declined", "apart"),
 } satisfies Record<string, Question>
 
 export type QuestionId = keyof typeof QUESTIONS
@@ -99,8 +101,8 @@ export interface Census {
   tallies: Partial<Record<QuestionId, number[]>>
 }
 
-/** Where somebody can be: in front of the cabinet, in one of its drawers, or reading the register. */
-export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome"] as const
+/** Where somebody can be: in front of the cabinet, in one of its drawers, or reading the register or the guestbook. */
+export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome", "livre-d-or", "non"] as const
 
 export type Place = (typeof PLACES)[number]
 

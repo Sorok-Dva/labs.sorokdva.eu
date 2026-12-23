@@ -280,6 +280,13 @@ button {
   margin-top: 0.75rem;
 }
 
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0 1.5rem;
+}
+
 @media (max-width: 40rem) {
   .bar {
     grid-template-columns: auto 1fr;

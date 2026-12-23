@@ -3,27 +3,23 @@ import { lerp, smoothstep, TAU } from "../../../shared/math.ts"
 import { createRandom, gaussian } from "../../../shared/random.ts"
 import { Galaxy } from "../world/deep.ts"
 import type { Quality } from "../world/things/thing.ts"
-import { Canvas, type Cue, path, shining, vec } from "./optics.ts"
+import { Bang } from "./bang.ts"
+import { Canvas, type Cue, ENLARGE, path, shining, vec } from "./optics.ts"
+import { CHAPTERS } from "./reel.ts"
 
 /**
  * From the first instant to the first light, without a cut: `stage` goes from 0 to 3.
- * Light comes up everywhere at once. There is no middle to it, and nothing outside it.
+ * It goes off everywhere at once. There is no middle to it, and nothing outside it.
  */
 const FIRST = /* glsl */ `
-uniform float stage;
+uniform float stage; uniform float isCalm; uniform sampler2D burst; uniform vec2 texel;
+${ENLARGE}
 float folds(vec3 p) { vec3 q = p + vec3(fbm3(p * 1.3), fbm3(p * 1.3 + 5.0), fbm3(p * 1.3 + 9.0)) * 1.5; return 1.0 - abs(fbm(q) * 2.2 - 1.0); }
 void main() {
-  vec3 way = ray(); float s = stage;
-  // Seeds of light, one here, one there, then between them, until there is no dark left between two.
-  float filled = smoothstep(0.34, 0.74, s); vec3 color = vec3(0.0);
-  if (s < 0.75) {
-    for (int i = 0; i < 2; i++) {
-      float k = i == 0 ? 11.0 : 29.0; vec3 at = way * k + float(i) * 13.0; vec2 near = cells(at);
-      float late = fbm3(way * 3.0 + 4.0) * 0.36 - 0.12 + float(i) * 0.03; float grown = smoothstep(late, late + 0.46, s);
-      float wide = 0.03 + grown * grown * 0.55;
-      color += mix(vec3(0.66, 0.72, 1.0), vec3(0.62, 0.42, 1.0), smoothstep(0.1, 0.8, near.x)) * (exp(-near.x / wide) + exp(-near.y / wide) + exp(-near.x * near.x / (wide * wide * 0.08)) * 1.6 * (1.0 - grown)) * sqrt(grown) * (i == 0 ? 0.72 : 0.42);
-    }
-  }
+  vec3 way = ray(); float s = stage; vec3 color = vec3(0.0);
+  // What is left of the blow gives way to a fog. Without the blow, it comes up slowly, from everywhere.
+  float filled = isCalm > 0.5 ? smoothstep(0.0, 0.55, s) : smoothstep(0.22, 0.66, s);
+  if (filled < 1.0 && isCalm < 0.5) color = enlarge(burst, texel, vAt * 0.5 + 0.5);
   float hot = smoothstep(0.75, 1.5, s); float warm = smoothstep(1.6, 2.15, s);
   // Everything goes away from everything: the folds get wider and wider.
   float grow = exp(-s * 0.42); vec3 flow = way * (6.2 * grow) + vec3(0.0, time * 0.035, s * 1.5);
@@ -60,15 +56,28 @@ void main() {
   gl_FragColor = vec4(vTint * dot_, 1.0);
 }`
 const GRAINS = 1500
+/** The chapter of the birth is a little more than the first of the three stages. */
+export const BIRTH_STAGE = 1.05
+const SECONDS_PER_STAGE = CHAPTERS.find(({ id }) => id === "birth")!.seconds / BIRTH_STAGE
 
 export class FirstLight extends Canvas {
   private readonly stage: { value: number }
   private readonly dust = { zoom: { value: 0 }, level: { value: 0 }, density: { value: 1 }, join: { value: 0 }, tint: { value: new THREE.Color() }, time: { value: 0 } }
 
+  private readonly isCalm: { value: number }
+  private readonly bang: Bang
+
   constructor() {
     const stage = { value: 0 }
-    super(FIRST, { stage })
+    const isCalm = { value: 0 }
+    const [burst, texel]: THREE.IUniform[] = [{ value: null }, { value: null }]
+    super(FIRST, { stage, isCalm, burst, texel })
     this.stage = stage
+    this.isCalm = isCalm
+    this.bang = new Bang(this.sight)
+    burst.value = this.bang.texture
+    texel.value = this.bang.texel.value
+    this.scene.add(this.bang.streaks)
     const random = createRandom(138)
     const [places, kinds] = [new Float32Array(GRAINS * 3), new Float32Array(GRAINS * 3)]
     for (let i = 0; i < GRAINS; i++) {
@@ -86,11 +95,26 @@ export class FirstLight extends Canvas {
     this.scene.add(grains)
   }
 
+  override setSize(width: number, height: number): void {
+    this.bang.setSize(width, height)
+  }
+
+  override prepare(renderer: THREE.WebGLRenderer): void {
+    this.bang.draw(renderer)
+  }
+
   /** Here the share of the way is the stage itself, from 0 to 3. */
   override update(cue: Cue): void {
-    const { u, time, pixels, isQuiet } = cue
-    this.look(cue, vec(0, 0, 0), vec(0.12, 0.05, -1), 52, 70)
+    const { u, time, aspect, pixels, isQuiet } = cue
+    const since = u * SECONDS_PER_STAGE
+    // The blow opens the eye wide, and shakes it.
+    const blow = isQuiet ? 0 : Math.exp(-since * 1.5) * smoothstep(0, 0.12, since)
+    const shake = isQuiet ? 0 : Math.exp(-since * 1.9) * smoothstep(0, 0.1, since) * 0.045
+    const to = vec(0.12 + Math.sin(since * 47) * shake, 0.05 + Math.sin(since * 39 + 1) * shake, -1)
+    this.look(cue, vec(0, 0, 0), to, 52 + blow * 48, 70 + blow * 34, blow * 0.32)
     this.stage.value = u
+    this.isCalm.value = Number(isQuiet)
+    this.bang.update(since, aspect, pixels, !isQuiet && u > 0 && u < 0.8)
     this.dust.zoom.value = (isQuiet ? 0.2 : 1) * u * 0.62
     this.dust.time.value = time * 0.7
     this.dust.density.value = pixels / 900

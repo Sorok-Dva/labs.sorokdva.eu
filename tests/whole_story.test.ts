@@ -13,8 +13,9 @@ const reelAt = (at: number): Reel => Object.assign(new Reel(), { at })
 const moments = Array.from({ length: Math.floor(RUNNING_TIME * 10) }, (_, i) => i / 10)
 const countWords = (text: string): number => text.split(/\s+/).filter((word) => /\p{L}|\p{N}/u.test(word)).length
 
-test("the film lasts between 75 and 110 seconds, and its chapters follow one another", () => {
-  assert.ok(RUNNING_TIME >= 75 && RUNNING_TIME <= 110, `${RUNNING_TIME} s`)
+test("the film lasts two and a half minutes at the most, and its chapters follow one another", () => {
+  assert.ok(RUNNING_TIME >= 140 && RUNNING_TIME <= 150, `${RUNNING_TIME} s`)
+  assert.match(LAST_WORDS.first, /deux minutes et demie/)
   const seen: Chapter[] = []
   const reel = new Reel()
   while (!reel.isOver) {
@@ -29,7 +30,8 @@ test("the film lasts between 75 and 110 seconds, and its chapters follow one ano
 
 test("time only ever runs forwards, from the first instant to now", () => {
   let last = 0
-  for (const at of moments.filter((at) => at > startOf("birth"))) {
+  // One chapter looks at what is left of an older one: it is told apart.
+  for (const at of moments.filter((at) => at > startOf("birth") && reelAt(at).chapter !== "scar")) {
     const { years, isAgo } = reelAt(at).stamp
     const age = isAgo ? TODAY - years : years
     assert.ok(age >= last * (1 - 1e-9), `${at} s: ${age} after ${last}`)
@@ -53,7 +55,7 @@ test("each moment is given the date that is known for it", () => {
   const middle = (id: Chapter): number => reelAt(startOf(id) + CHAPTERS.find((chapter) => chapter.id === id)!.seconds * 0.6).stamp.years
   const expected: Partial<Record<Chapter, [number, number]>> = {
     glow: [3.7e5, 3.9e5], stars: [1e8, 4e8], galaxies: [5e8, 3.5e9], sun: [4.55e9, 4.61e9], moon: [4.4e9, 4.52e9], sea: [4.3e9, 4.45e9], cells: [3.4e9, 3.6e9],
-    oxygen: [2.3e9, 2.5e9], ice: [6.3e8, 7.2e8], cambrian: [5.1e8, 5.39e8], land: [3.6e8, 3.9e8], dinosaurs: [6.6e7, 6.62e7], mammals: [6.5e7, 6.6e7], hands: [3.6e4, 6.8e4],
+    oxygen: [2.3e9, 2.5e9], ice: [6.3e8, 7.2e8], cambrian: [5.1e8, 5.39e8], land: [3.6e8, 3.9e8], dinosaurs: [6.6e7, 6.62e7], flash: [6.6e7, 6.6e7], blast: [6.6e7, 6.6e7], fire: [6.6e7, 6.6e7], shroud: [6.6e7, 6.6e7], crater: [6.6e7, 6.6e7], scar: [0, 1], mammals: [6.5e7, 6.6e7], hands: [3.6e4, 6.8e4],
   }
   for (const [id, [from, to]] of Object.entries(expected) as [Chapter, [number, number]][]) assert.ok(middle(id) >= from && middle(id) <= to, `${id}: ${middle(id)}`)
 })
@@ -63,6 +65,7 @@ test("the clock is written in words that can be read", () => {
   assert.match(writeStamp(reelAt(startOf("nuclei") + 3.9)).clock, /minutes/)
   assert.equal(writeStamp(reelAt(startOf("glow") + 3)).clock.replace(/\s/g, " "), "380 000 ans")
   assert.equal(writeStamp(reelAt(startOf("dinosaurs") + 5)).clock.replace(/\s/g, " "), "Il y a 66 millions d’années")
+  assert.deepEqual(writeStamp(reelAt(startOf("scar") + 2)), { clock: "Aujourd’hui", since: "" })
   assert.equal(writeStamp(reelAt(startOf("home") + 2)).clock, "Maintenant")
   for (const at of moments) assert.doesNotMatch(writeStamp(reelAt(at)).clock, /NaN|Infinity|undefined|-/)
 })
@@ -88,6 +91,15 @@ test("sentences come and go without a jump", () => {
   }
 })
 
+test("after the light, time is counted from it, in the order things would have come", () => {
+  const said = moments.filter((at) => at >= startOf("dinosaurs") && at < startOf("mammals")).map((at) => writeStamp(reelAt(at)).since)
+  assert.deepEqual(said.filter((text, i) => text && text !== said[i - 1]), [
+    "à l’instant de l’impact", "environ 4 minutes après l’impact", "environ une heure après l’impact", "dans les heures qui suivent", "quelques heures après l’impact", "le même jour",
+  ])
+  // Nothing is written over the blow itself.
+  assert.equal(captionOf(reelAt(startOf("blast") + 3)).text, "")
+})
+
 test("the way home goes from the whole Earth to the street, then the screen lights up", () => {
   const first = homecoming(reelAt(startOf("cities")), false)
   assert.ok(first.distance > 1e7 && first.lit === 0 && first.light === 0)
@@ -98,8 +110,20 @@ test("the way home goes from the whole Earth to the street, then the screen ligh
     if (light > 0) assert.ok(distance < 0.2, "the screen is seen from near when it lights up")
     last = distance
   }
-  const { distance, lit, light } = homecoming(reelAt(RUNNING_TIME), false)
-  assert.ok(distance < 0.03 && lit === 1 && light === 1)
+  const { distance, lit, light, dive } = homecoming(reelAt(RUNNING_TIME), false)
+  assert.ok(distance < 0.03 && lit === 1 && light === 1 && dive === 1)
+})
+
+test("the eye goes into the page once it is lit, and is there for a while before the end", () => {
+  let last = 0
+  for (const at of moments.filter((at) => at >= startOf("cities"))) {
+    const { dive, light } = homecoming(reelAt(at), false)
+    assert.ok(dive >= last && (dive === 0 || light === 1), `${at}`)
+    last = dive
+  }
+  assert.equal(homecoming(reelAt(RUNNING_TIME - 1), false).dive, 1)
+  // Nothing is said while the page is all there is.
+  assert.equal(captionOf(reelAt(RUNNING_TIME - 1)).text, "")
 })
 
 test("with less motion, the way home is made of still pictures, and it is dark when they change", () => {
@@ -107,11 +131,12 @@ test("with less motion, the way home is made of still pictures, and it is dark w
   const seen = new Set([last.distance])
   for (let at = startOf("cities"); at < RUNNING_TIME; at += 1 / 60) {
     const next = homecoming(reelAt(at), true)
-    if (next.distance !== last.distance) assert.ok(next.sight < 0.02, `${at}: ${next.sight}`)
+    if (next.distance !== last.distance || next.dive !== last.dive) assert.ok(next.sight < 0.02, `${at}: ${next.sight}`)
     seen.add(next.distance)
     last = next
   }
   assert.equal(seen.size, 3)
+  assert.equal(last.dive, 1)
   assert.equal(homecoming(reelAt(RUNNING_TIME), true).distance, last.distance)
   assert.equal(last.sight, 1)
 })

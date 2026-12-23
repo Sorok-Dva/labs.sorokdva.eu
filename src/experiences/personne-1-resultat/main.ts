@@ -1,6 +1,7 @@
 import "./style.css"
 import * as THREE from "three"
 import { mountChrome } from "../../shared/chrome.ts"
+import { reach } from "../../shared/follow.ts"
 import { formatDuration, formatNumber, t } from "../../shared/i18n.ts"
 import { reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, smoothstep } from "../../shared/math.ts"
@@ -9,6 +10,7 @@ import { drawCover } from "../../shared/postcard.ts"
 import { offerShare } from "../../shared/share.ts"
 import { signal } from "../../shared/signal.ts"
 import { isSoundOn, onSoundChange, playNoise, playTone, setSound } from "../../shared/sound.ts"
+import { LeftBehind } from "../../shared/stray.ts"
 import { tell } from "../../shared/standings.ts"
 import { answerTo, type Refusal, refuses } from "../../shared/weeds.ts"
 import { Ambience } from "./ambience.ts"
@@ -64,6 +66,7 @@ setAwayTitle("Il fait toujours noir", "It is still dark")
 const [voice, trail, hunt, count] = [byId("voice"), byId("trail"), byId("hunt"), byId("count")]
 const query = byId<HTMLInputElement>("query")
 const [go, map, share, again] = ["go", "map", "share", "again"].map((id) => byId<HTMLButtonElement>(id))
+new LeftBehind("personne-1-resultat", 1).listen(byId("finder"), query, () => (count.textContent = t("1 résultat", "1 result")))
 const out = byId<HTMLAnchorElement>("out")
 const read = byId("read")
 const listen = byId("listen")
@@ -247,6 +250,7 @@ function light(name: Name, word: string): void {
   const hideout = hideoutHere()
   known.add(name.key)
   foundCount++
+  reach("first-thing")
   lastWord = word
   hush()
   offerWay(null)
@@ -369,6 +373,7 @@ function writeRequests(): void {
 /** Things named around the dots since one came in. */
 let cornered = 0
 function startChase(): void {
+  reach("chase")
   say(chase.start())
   // They went out by the door: it is there, then.
   lit.room.add("door")
@@ -383,6 +388,7 @@ function flush(name: Name): void {
   whispers = [{ after: 4, text: clue, isKept: true }]
   if (!chase.isOver) return
   signal("chase-over")
+  reach("chase-over")
   whispers.push(
     { after: 10, text: t("Elle voit dans le noir.\nVous aussi, maintenant.", "She sees in the dark.\nNow you do too."), act: openEyes, isKept: true },
     { after: 20, text: t("Il y a encore quelqu’un ici.\nMais qui ?", "There is still somebody here.\nBut who?"), isKept: true },
@@ -406,6 +412,7 @@ function finish(): void {
   if (!isOver) playTone({ frequency: 98, duration: 2.5, gain: 0.2 })
   isOver = true
   signal("somebody")
+  reach("somebody")
   lit.room.add("somebody")
   save()
   whispers = []
@@ -607,6 +614,7 @@ function settle(): void {
   const way = journey.way.slice(1, journey.level + 1).map(({ through }) => through!.key).join("/")
   if (way === settled) return
   settled = way
+  if (journey.level) reach(journey.level < 3 ? "first-door" : "doors-3")
   history.pushState(null, "", way ? `#/${way}` : location.pathname + location.search)
   if (journey.level > deepest) {
     deepest = journey.level

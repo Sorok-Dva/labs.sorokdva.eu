@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp } from "../../shared/math.ts"
@@ -7,6 +8,7 @@ import { byId, setAwayTitle } from "../../shared/page.ts"
 import { CAR_LENGTH, type Drive, DRIVE_SECONDS, isPlausible, leadDrive, type Line, LOST_GAP, SAMPLES, SAMPLES_PER_SECOND, SPACING } from "../../shared/road.ts"
 import { offerShare } from "../../shared/share.ts"
 import { getAudio, playNoise } from "../../shared/sound.ts"
+import { LeftBehind } from "../../shared/stray.ts"
 import { tell } from "../../shared/standings.ts"
 import { paintDiagram, type Track } from "./diagram.ts"
 import { Car, lowestSpeed, readDrive, simulateFollowers, wouldPress } from "./follow.ts"
@@ -27,8 +29,8 @@ mountChrome({
       "At the very front, a machine drives at 50 km/h and never changes. Behind it, every car is the recorded drive of a visitor. Once there are 22 drivers in the line, a new one begins.",
     ),
     t(
-      "Le serveur garde la position de votre voiture toutes les demi-secondes, et rien d’autre : ni nom, ni adresse, ni date. Il l’efface quelques files plus tard. Si vous êtes sorti du registre, votre trajet n’est pas envoyé.",
-      "The server keeps the position of your car every half second, and nothing else: no name, no address, no date. It deletes it a few lines later. If you have left the register, your drive is not sent.",
+      "De ce trajet, le serveur garde la position de votre voiture toutes les demi-secondes, et rien d’autre : ni nom, ni adresse, ni date. Il l’efface quelques files plus tard. Si vous êtes sorti du registre, votre trajet n’est pas envoyé.",
+      "Of this drive, the server keeps the position of your car every half second, and nothing else: no name, no address, no date. It deletes it a few lines later. If you have left the register, your drive is not sent.",
     ),
     t(
       "En 2008, Yuki Sugiyama et son équipe ont demandé à 22 conducteurs de tourner sur une piste ronde de 230 mètres en gardant tous la même vitesse. Des bouchons sont apparus tout seuls (« Traffic jams without bottlenecks », New Journal of Physics).",
@@ -59,6 +61,8 @@ let queue: Line = { line: 0, drives: [] }
 /** Whether the server can hand this drive to the next visitor. */
 let isConnected = false
 let isMine = false
+/** Drives started since the page opened. */
+let drives = 0
 let car = new Car(-SPACING)
 let samples: Drive = []
 let time = 0
@@ -143,6 +147,7 @@ async function prepare(): Promise<void> {
 function start(): void {
   if (phase !== "ready") return
   phase = "driving"
+  reach(drives++ ? "again" : "driving")
   title.textContent = detail.textContent = ""
   action.hidden = true
   dashboard.hidden = false
@@ -182,6 +187,7 @@ function drive(dt: number): void {
 
 function arrive(): void {
   phase = "over"
+  reach("arrived")
   overFor = 0
   engine.stop()
   document.body.classList.add("is-over")
@@ -334,8 +340,12 @@ function autopilot(wanted: number, seconds = DRIVE_SECONDS, late = 0): void {
 }
 if (import.meta.env.DEV) Object.assign(window, { lab: { start, prepare, autopilot, get phase() { return phase }, get place() { return queue.drives.length }, get samples() { return samples }, get summary() { return summary } } })
 
+const left = new LeftBehind("bouchon-fantome", 2.4)
+
 startLoop((dt, clock) => {
   if (phase === "driving") drive(dt)
   if (phase === "over") overFor += dt
   render(clock)
+  const isAlone = phase === "driving" && readDrive(ahead(), time).position - car.position > LOST_GAP
+  left.update(dt, isAlone && car.speed < 0.3, size.width / 2, size.height * 0.62)
 })

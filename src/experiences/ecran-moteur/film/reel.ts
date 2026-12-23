@@ -15,6 +15,8 @@ interface Beat {
   ago?: readonly [number, number]
   /** Second at which the clock has got to the end of it, when it does not take the whole chapter. */
   by?: number
+  /** A look at something else, that the clock does not count. */
+  isAside?: true
 }
 
 /**
@@ -22,8 +24,8 @@ interface Beat {
  * then holds its breath while there is something to see.
  */
 export const CHAPTERS = [
-  { id: "hush", seconds: 2.6, melt: 0.8, since: [0, 0] },
-  { id: "birth", seconds: 6.4, melt: 0, since: [1e-35 / YEAR, 1e-5 / YEAR], by: 3.5 },
+  { id: "hush", seconds: 2.8, melt: 0.8, since: [0, 0] },
+  { id: "birth", seconds: 6.6, melt: 0, since: [1e-35 / YEAR, 1e-5 / YEAR], by: 3.5 },
   { id: "nuclei", seconds: 4.2, melt: 0, since: [1.02 / YEAR, 182 / YEAR] },
   { id: "glow", seconds: 5, melt: 0, since: [380_010, 380_010] },
   { id: "stars", seconds: 6.6, melt: 1.2, since: [2e7, 2e8], by: 3.4 },
@@ -36,11 +38,18 @@ export const CHAPTERS = [
   { id: "ice", seconds: 4.4, melt: 0.8, ago: [7.17e8, 6.6e8] },
   { id: "cambrian", seconds: 6, melt: 0.8, ago: [5.2e8, 5.2e8] },
   { id: "land", seconds: 6, melt: 0.9, ago: [3.9e8, 3.7e8], by: 3 },
-  { id: "dinosaurs", seconds: 7, melt: 0.7, ago: [6.61e7, 6.6e7] },
-  { id: "mammals", seconds: 4.4, melt: 1, ago: [6.59e7, 6.55e7] },
+  // One evening, and what came of it: nothing in there is long enough for the clock to move.
+  { id: "dinosaurs", seconds: 6.8, melt: 0.7, ago: [6.61e7, 6.6e7], by: 3 },
+  { id: "flash", seconds: 6.4, melt: 0, ago: [6.6e7, 6.6e7] },
+  { id: "blast", seconds: 5.2, melt: 0, ago: [6.6e7, 6.6e7] },
+  { id: "fire", seconds: 5.2, melt: 0, ago: [6.6e7, 6.6e7] },
+  { id: "shroud", seconds: 6.2, melt: 0.9, ago: [6.6e7, 6.6e7] },
+  { id: "crater", seconds: 6.6, melt: 0.9, ago: [6.6e7, 6.6e7] },
+  { id: "scar", seconds: 5, melt: 1.2, ago: [0, 0], isAside: true },
+  { id: "mammals", seconds: 5, melt: 1.2, ago: [6.59e7, 6.55e7] },
   { id: "hands", seconds: 6.6, melt: 0.8, ago: [4.0001e5, 4.0001e4], by: 2.6 },
   { id: "cities", seconds: 4.8, melt: 0.9, ago: [148, 3] },
-  { id: "home", seconds: 11, melt: 0, ago: [0, 0] },
+  { id: "home", seconds: 13.6, melt: 0, ago: [0, 0] },
 ] as const satisfies readonly Beat[]
 
 export type Chapter = (typeof CHAPTERS)[number]["id"]
@@ -113,9 +122,9 @@ export class Reel {
     const beat: Beat = CHAPTERS[index]
     const isAgo = !!beat.ago
     const [from, to] = beat.ago ?? beat.since!
-    const leap = index ? clamp(seconds / LEAP, 0, 1) : 1
-    if (leap === 1) return { years: between(from, to, smoothstep(0, 1, (seconds - LEAP) / Math.max(0.1, (beat.by ?? beat.seconds - 0.6) - LEAP))), isAgo }
-    const before: Beat = CHAPTERS[index - 1]
+    const before: Beat | undefined = CHAPTERS[index - 1]
+    const leap = before && !beat.isAside && !before.isAside ? clamp(seconds / LEAP, 0, 1) : 1
+    if (leap === 1 || !before) return { years: between(from, to, smoothstep(0, 1, (seconds - LEAP) / Math.max(0.1, (beat.by ?? beat.seconds - 0.6) - LEAP))), isAgo }
     const eased = smoothstep(0, 1, leap)
     if (before.ago || !isAgo) return { years: between((before.ago ?? before.since!)[1], from, eased), isAgo }
     // The clock turns round on the way: it stops counting from the beginning, and starts counting back from today.

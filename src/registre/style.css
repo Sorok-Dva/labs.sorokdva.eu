@@ -193,3 +193,43 @@
     min-height: 1rem;
   }
 }
+
+.known {
+  display: grid;
+  grid-template-columns: 17rem 1fr;
+  gap: 1rem 3.5rem;
+  margin-top: clamp(4rem, 12vh, 7rem);
+  scroll-margin-top: calc(var(--bar-height) + 2rem);
+}
+
+.known h3 {
+  font-size: 1.65rem;
+}
+
+.known .privacy {
+  max-width: 36rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.known .privacy p {
+  margin-bottom: 0.8rem;
+  font-size: 1rem;
+  color: var(--dust);
+}
+
+.known .alias {
+  color: var(--starlight);
+}
+
+.known .text-button {
+  font-size: 1rem;
+  color: var(--sun);
+}
+
+@media (max-width: 52rem) {
+  .known {
+    grid-template-columns: 1fr;
+  }
+}

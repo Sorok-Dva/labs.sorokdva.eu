@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="No, an experience about permission">Non, une expérience sur la permission</title>
+    <meta name="description" content="Une page qui demande avant chaque chose, et qui obéit. Il y a un chat, à la fin. Il décide aussi." data-en="A page that asks before doing anything, and does as it is told. There is a cat at the end. It decides too." />
+    <meta property="og:title" content="Non" data-en="No" />
+    <meta property="og:description" content="Une page qui demande avant chaque chose, et qui obéit." data-en="A page that asks before doing anything, and does as it is told." />
+    <meta name="theme-color" content="#757575" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/non/main.ts"></script>
+  </head>
+  <body data-chapter="neutral">
+    <canvas class="stage" id="stage" aria-hidden="true"></canvas>
+    <canvas class="stage" id="album" aria-hidden="true"></canvas>
+    <main id="main">
+      <canvas class="stage" id="front" aria-hidden="true"></canvas>
+      <p class="voice" id="voice" role="status" tabindex="-1"></p>
+      <div class="halves" id="halves" hidden></div>
+      <div class="field" id="field" role="application" tabindex="0" hidden></div>
+      <div class="desk" id="desk" hidden></div>
+      <p class="aside" id="aside" role="status"></p>
+      <p class="visually-hidden" id="told" role="status"></p>
+      <div class="why" id="why" tabindex="-1" hidden></div>
+      <div class="skip" hidden>
+        <p id="kept"></p>
+        <button type="button" class="text-button" id="skip"></button>
+      </div>
+      <div class="last" id="last" hidden>
+        <p class="crowd" id="crowd"></p>
+        <div class="last-actions">
+          <button type="button" class="button" id="share"></button>
+          <button type="button" class="button is-quiet" id="other"></button>
+          <button type="button" class="text-button" id="again"></button>
+        </div>
+      </div>
+    </main>
+    <div class="ledger" id="ledger" role="group" hidden></div>
+  </body>
+</html>

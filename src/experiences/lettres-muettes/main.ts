@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, lang, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, startLoop } from "../../shared/loop.ts"
 import { clamp, TAU } from "../../shared/math.ts"
@@ -183,6 +184,8 @@ function judge(isPausing: boolean): void {
     const before = trail.traits.silentLetters ?? 0
     recordTrait("silentLetters", fallen, "sum")
     const total = before + fallen
+    reach("sentence")
+    for (const step of [25, 100, 250, 1000] as const) if (before < step && total >= step) reach(`letters-${step}`)
     if (LETTER_MILESTONES.some((milestone) => before < milestone && total >= milestone)) {
       void tell("silent-letters", total).then((sentence) => sentence && narrator.say(t(`${total} lettres par terre depuis votre arrivée. ${sentence}`, `${total} letters on the floor since you arrived. ${sentence}`), 7))
     }

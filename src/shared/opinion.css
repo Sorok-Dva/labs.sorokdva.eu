@@ -1,0 +1,326 @@
+/* A label of the cabinet, hung under the bar. It never leaves the corner. */
+.opinion-tag {
+  position: fixed;
+  z-index: 9;
+  top: calc(var(--bar-height) - 0.35rem);
+  right: var(--gutter);
+  display: flex;
+  align-items: stretch;
+  padding: 2px;
+  border-radius: 0.2rem;
+  background: linear-gradient(120deg, #8a5516, #e0ab5c 38%, #fff0cc 50%, #cf9340 66%, #6d4212);
+  box-shadow: 0 0.35rem 1rem rgb(0 0 0 / 0.35);
+  color: #1b1408;
+  opacity: 0;
+  transform: translateY(-0.8rem);
+  transition: opacity 0.4s, transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --accent: #1b1408;
+}
+
+.opinion-tag.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* A song, a film: it waits for the end of the show. */
+.is-showing .opinion-tag {
+  visibility: hidden;
+}
+
+.opinion-tag button {
+  position: relative;
+  min-height: 1.9rem;
+  border: 0;
+  background: #efe9da;
+  font-size: 0.86rem;
+  letter-spacing: -0.01em;
+}
+
+/* Fingers get more room than what is drawn. */
+.opinion-tag button::after {
+  content: "";
+  position: absolute;
+  inset: -0.35rem 0 -0.5rem;
+}
+
+.opinion-tag button:hover {
+  background: #fffaf0;
+}
+
+.opinion-tag button:focus-visible {
+  outline-offset: -4px;
+}
+
+.opinion-open {
+  padding: 0 0.35rem 0 0.8rem;
+  font-weight: 600;
+}
+
+.opinion-away {
+  width: 2.1rem;
+  padding: 0;
+}
+
+.opinion-away::before {
+  content: "";
+  display: block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: auto;
+  opacity: 0.6;
+  background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%);
+}
+
+.opinion {
+  width: min(33rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(1.2rem, 4.5vw, 2rem);
+  overflow: auto;
+  border: 1px solid #4a3018;
+  border-radius: 0.4rem;
+  background: #120b06;
+  color: #f3f1e9;
+  font-family: var(--body);
+  text-align: left;
+  --accent: #ffc978;
+  --accent-ink: #04060d;
+  --ink: #f3f1e9;
+  --ink-soft: #b9a88e;
+}
+
+.opinion::backdrop {
+  background: rgb(4 6 13 / 0.6);
+}
+
+.opinion h2 {
+  font-size: clamp(1.6rem, 6vw, 2.1rem);
+}
+
+.opinion-hint,
+.opinion-secret {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.opinion-hint {
+  margin-top: 0.4rem;
+}
+
+/* The drawer, seen from above: its front slides to the right and the light inside comes out. */
+.pull {
+  --front: 4.1rem;
+  position: relative;
+  margin-top: 1.3rem;
+  border-radius: 0.3rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pull.is-held {
+  cursor: grabbing;
+}
+
+.pull-rail {
+  position: relative;
+  height: 5.4rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(#050302, #0d0704);
+  box-shadow: inset 0 0.35rem 0.9rem #000, inset 0 0 0 1px #2c1b0d;
+}
+
+.pull-box {
+  position: absolute;
+  inset: 0.45rem auto 0.45rem 0;
+  width: calc((100% - var(--front)) * var(--open) / 11);
+  overflow: hidden;
+  border-block: 0.3rem solid #5a3518;
+  background: linear-gradient(90deg, rgb(232 151 60 / calc(0.1 + var(--open) * 0.05)), rgb(255 226 170 / calc(0.12 + var(--open) * 0.075))), #2b190b;
+  box-shadow: inset 0.4rem 0 0.8rem rgb(0 0 0 / 0.55);
+  transition: width 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.pull-front {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--front);
+  left: calc((100% - var(--front)) * var(--open) / 11);
+  display: grid;
+  place-items: center;
+  border-radius: 0.2rem;
+  background:
+    repeating-linear-gradient(94deg, rgb(0 0 0 / 0.13) 0 1px, transparent 1px 5px, rgb(255 190 120 / 0.05) 5px 6px, transparent 6px 11px),
+    linear-gradient(90deg, #6b3d1c, #8a5228 30%, #7a4622 75%, #56300f);
+  box-shadow: 0.25rem 0.2rem 0.9rem rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 210 150 / 0.16);
+  transition: left 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.pull-label {
+  min-width: 2.1rem;
+  height: 1.7rem;
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.9rem;
+  border-radius: 0.1rem;
+  background: #efe9da;
+  box-shadow: 0 0 0 2px #cf9340, 0 0 0 3px #6d4212;
+  color: #1b1408;
+  font: 500 1.15rem/1 var(--display);
+}
+
+.pull-knob {
+  position: absolute;
+  bottom: 0.85rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff3d6, #e0ab5c 34%, #8a5516 78%);
+  box-shadow: 0 0.2rem 0.4rem rgb(0 0 0 / 0.55);
+}
+
+.pull:hover .pull-knob,
+.pull:focus-visible .pull-knob {
+  background: radial-gradient(circle at 36% 30%, #fff, #ffc978 34%, #a86a20 80%);
+}
+
+.pull-scale {
+  position: relative;
+  height: 1.8rem;
+  font: 400 0.8rem/1 var(--mono);
+  color: var(--ink-soft);
+}
+
+.pull-scale span {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--front) / 2 + (100% - var(--front)) * var(--notch) / 11);
+  transform: translateX(-50%);
+}
+
+.pull-scale .is-reached {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.pull-marble {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.45rem;
+  transform: scale(0);
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.is-liked .pull-marble {
+  transform: none;
+}
+
+.marble,
+.pull-marble {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.85) 0 7%, transparent 16%), radial-gradient(circle at 60% 68%, rgb(124 196 255 / 0.35), transparent 60%), radial-gradient(circle, #1a2c44, #0c1626 72%, #38536f);
+  box-shadow: 0 0.2rem 0.4rem rgb(0 0 0 / 0.5);
+}
+
+.pull-marble,
+.opinion-like[aria-pressed="true"] .marble {
+  background: radial-gradient(circle at 34% 28%, #fff 0 8%, transparent 18%), radial-gradient(circle at 60% 66%, #fff0cc, #ffc978 34%, #ff8f5a 74%, #c14f3a);
+  box-shadow: 0 0 1.1rem rgb(255 190 110 / 0.65);
+}
+
+.pull.is-put-away .pull-box,
+.pull.is-put-away .pull-front {
+  transition: width 0.75s cubic-bezier(0.5, 0, 0.3, 1), left 0.75s cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+.pull.is-put-away .pull-scale {
+  visibility: hidden;
+}
+
+.opinion-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding: 0 1.2rem 0 0.5rem;
+  border: 1px solid #4a3018;
+  border-radius: 999px;
+  background: none;
+  font-weight: 600;
+}
+
+.opinion-like:hover {
+  border-color: #cf9340;
+}
+
+.opinion-like[aria-pressed="true"] {
+  border-color: #ffc978;
+  color: #ffc978;
+}
+
+.opinion-slip {
+  display: block;
+  margin-top: 1.3rem;
+}
+
+.opinion-slip span {
+  display: block;
+  margin-bottom: 0.45rem;
+}
+
+.opinion-slip textarea {
+  display: block;
+  width: 100%;
+  min-height: 6.2rem;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-radius: 0.15rem;
+  resize: vertical;
+  background: repeating-linear-gradient(transparent 0 1.65rem, rgb(109 66 18 / 0.16) 1.65rem 1.7rem) 0 0.45rem / 100% 1.7rem local, #efe9da;
+  color: #1b1408;
+  font: italic 400 1.05rem/1.7rem var(--body);
+}
+
+.opinion-secret {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+
+.opinion-count {
+  font: 400 0.8rem var(--mono);
+}
+
+.opinion-status {
+  margin-top: 0.8rem;
+  color: var(--accent);
+}
+
+.opinion-status:empty {
+  display: none;
+}
+
+.opinion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.4rem;
+  margin-top: 1.1rem;
+}
+
+@media (max-width: 40rem) {
+  .pull {
+    --front: 3.4rem;
+  }
+
+  .pull-rail {
+    height: 5rem;
+  }
+
+  .pull-scale {
+    font-size: 0.74rem;
+  }
+}

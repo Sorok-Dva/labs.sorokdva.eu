@@ -1,0 +1,183 @@
+/* A slip of paper left at the foot of the cabinet. */
+.visit-question {
+  position: fixed;
+  z-index: 4;
+  left: clamp(1.25rem, 5vw, 4.5rem);
+  bottom: 1.1rem;
+  width: min(42rem, 46vw);
+  padding: 0.85rem 1.1rem 0.9rem 1.25rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.5rem 1.6rem;
+  border-radius: 0.2rem;
+  background: #efe9da;
+  color: #1b1408;
+  box-shadow: 0 0.6rem 2.2rem rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transform: translateY(1.2rem);
+  transition: opacity 0.45s, transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+  --accent: #6d4212;
+}
+
+.visit-question.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.visit-question h2 {
+  margin-bottom: 0.2rem;
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+
+.visit-question p {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.visit-question p:focus,
+.refusal:focus {
+  outline: none;
+}
+
+.visit-question a {
+  color: #6d4212;
+  text-underline-offset: 0.2em;
+}
+
+.visit-question.is-answered {
+  grid-template-columns: 1fr;
+  width: auto;
+  max-width: min(43rem, calc(100vw - 2.5rem));
+}
+
+.visit-question.is-answered p {
+  font-size: 1rem;
+}
+
+/* The door weighs no more than staying. */
+.refusal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+.refusal-choices > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding: 0 1.1rem;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.visit-question .refusal-choices > * {
+  color: #1b1408;
+}
+
+@media (hover: hover) {
+  .visit-question .refusal-choices > :hover {
+    background: #1b1408;
+    color: #efe9da;
+  }
+}
+
+.visit-question-choices {
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* The same size and the same weight for both. */
+.visit-question-choice {
+  min-width: 8rem;
+  min-height: 2.6rem;
+  padding: 0 1.1rem;
+  border: 1px solid #1b1408;
+  border-radius: 999px;
+  background: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+@media (hover: hover) {
+  .visit-question-choice:hover {
+    background: #1b1408;
+    color: #efe9da;
+  }
+}
+
+.alias {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alias::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin: 0 0.35em 0 0.2em;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 12%, var(--alias) 48%);
+  box-shadow: 0 0 0.5em var(--alias);
+  vertical-align: 0.08em;
+}
+
+.privacy {
+  margin-top: 1.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid color-mix(in oklab, var(--ink), transparent 82%);
+}
+
+.privacy p {
+  font-size: 0.92rem;
+}
+
+.privacy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.privacy-actions .text-button {
+  font-size: 0.92rem;
+}
+
+@media (max-width: 60rem) {
+  .visit-question {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    width: auto;
+  }
+}
+
+@media (max-width: 40rem) {
+  .visit-question-choice {
+    min-height: 2.75rem;
+  }
+
+  .visit-question {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+    padding: 1rem 1.1rem 1.1rem;
+  }
+
+  .visit-question-choices {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .visit-question-choice {
+    min-width: 0;
+  }
+}

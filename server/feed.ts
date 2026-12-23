@@ -25,11 +25,14 @@ const PLACE_NAMES: Record<Place, string> = {
   "ecran-moteur": "l’écran-moteur",
   "les-echasses": "les échasses",
   "bouchon-fantome": "le bouchon fantôme",
+  "livre-d-or": "le livre d’or",
+  non: "Non",
 }
 
 const DRAWER_NAMES: Record<string, string> = { fake: "un faux tiroir", eyes: "le tiroir aux yeux", slam: "le tiroir qui claque", about: "le tiroir « à propos »", recursive: "le tiroir dans le tiroir", stuck: "le tiroir coincé", random: "le tiroir au hasard", empty: "le tiroir vide" }
 const SHAPES: Record<string, string> = { line: "une ligne", loop: "une boucle", curve: "une courbe" }
 const OBSTACLES: Record<string, string> = { none: "rien", crate: "la caisse", puddle: "la flaque", cards: "le château de cartes", cat: "le chat", grave: "la tombe" }
+const CAT_ANSWERS: Record<string, string> = { came: "il est venu", declined: "c’est non", apart: "il reste plus loin" }
 const GUESSES: Record<string, string> = { nothing: "nulle part", guitar: "la longueur d’une guitare", town: "la ville d’à côté", moon: "la Lune" }
 const FINDS: Record<string, string> = { door: "la porte", window: "la fenêtre", clock: "l’horloge", desk: "le bureau", chair: "la chaise", cup: "la tasse", screen: "l’écran", keyboard: "le clavier", mouse: "la souris", mirror: "le miroir", coat: "le manteau", light: "la lampe", bed: "le lit", cat: "le chat", key: "la clé", wall: "le mur", picture: "le tableau", floor: "le tapis", headphones: "le casque", suitcase: "la valise", lab: "la maquette", liightman: "la signature", guitar: "la guitare" }
 
@@ -81,6 +84,7 @@ const ANSWERS: Record<QuestionId, (column: number, question: QuestionId, option:
   "ant-home": (column, question) => `🐜 Retour au nid, à ${rangeOf(question, column)} pas près.`,
   "ant-overshoot": (column, question) => `🐜 Sur échasses, nid dépassé de ${rangeOf(question, column)} pas.`,
   "jam-slowest": (column, question) => `🚗 Bouchon fantôme : ralenti à ${rangeOf(question, column, " km/h")}.`,
+  "no-cat": (_, __, option) => `🐈‍⬛ Un chat a décidé : ${CAT_ANSWERS[option] ?? option}.`,
 }
 
 const MOMENTS: Record<Moment, string> = {
@@ -91,6 +95,9 @@ const MOMENTS: Record<Moment, string> = {
   "chase-over": "🐈‍⬛ **Lyra est rentrée à la maison.**",
   "desert-seed": "🌱 Un mot qui n’existait pas a poussé dans le désert.",
   "everything-lit": "💡 Quelqu’un a tout éclairé dans un des lieux de Personne.",
+  "five-bolts": "🎶 **Cinq verrous ont glissé, derrière le meuble.**",
+  "two-plates": "🗝️ **Deux plaques de verre se sont rencontrées. Il y avait une clé.**",
+  "new-keeper": "🏮 **La place de gardien est prise : quelqu’un est passé derrière le meuble.**",
 }
 
 export function describeAnswer(question: QuestionId, column: number): string {

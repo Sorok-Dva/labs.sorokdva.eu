@@ -77,6 +77,27 @@ body {
   background: linear-gradient(0deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.42) 9rem, transparent 19rem), linear-gradient(180deg, rgb(0 0 0 / 0.42), transparent 6rem);
 }
 
+/* The page on the last screen is about to become this one: nothing else can stand over it. */
+.engine::before,
+.film {
+  transition: opacity 0.7s;
+}
+
+.is-through::before,
+.is-through .film {
+  opacity: 0;
+}
+
+.bar {
+  transition: opacity 0.5s, visibility 0s;
+}
+
+body:has(.is-through) .bar {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.5s, visibility 0s 0.5s;
+}
+
 .reading {
   grid-area: reading;
   display: grid;
@@ -169,13 +190,15 @@ body {
 }
 
 .film-clock strong {
+  margin-right: 0.12em;
   font: 300 clamp(1.9rem, 3.3vw, 3.1rem) / 1.08 var(--display);
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
+/* All on the same line, or all on the next one. */
 .film-clock span {
-  margin-left: 0.35em;
+  display: inline-block;
   font-size: 1.05rem;
 }
 
@@ -201,8 +224,9 @@ body {
   justify-content: flex-end;
 }
 
+/* Once the words of the other page are gone. */
 [data-phase="end"] .reading {
-  animation: appear 2.2s both;
+  animation: appear 1.8s 0.9s both;
 }
 
 @keyframes appear {
@@ -227,7 +251,6 @@ body {
 }
 
 /* Nobody has touched anything for a while: only the picture is left, and what there is to read. */
-.bar,
 .time .button,
 .engine-actions {
   transition: opacity 0.5s;
@@ -386,6 +409,18 @@ body {
 
 /* A phone on its side. */
 @media (min-width: 47.5rem) and (max-height: 30rem) {
+  .film-clock strong {
+    font-size: 1.6rem;
+  }
+
+  .film-clock span {
+    font-size: 0.9rem;
+  }
+
+  .film-line {
+    font-size: 1.05rem;
+  }
+
   .engine {
     padding-top: 3.75rem;
     padding-bottom: max(0.9rem, env(safe-area-inset-bottom));
@@ -605,5 +640,14 @@ body {
     flex: 1 1 auto;
     padding-inline: 0.6rem;
     font-size: 0.9rem;
+  }
+
+  /* Nothing is held down any more: there is room for one more line. */
+  [data-phase="end"] .engine-actions {
+    flex-wrap: wrap;
+  }
+
+  #enter {
+    flex-basis: 100%;
   }
 }

@@ -2,33 +2,55 @@ import { type Census, DEEDS, MIN_OTHERS, type QuestionId } from "../shared/censu
 import { mountChrome } from "../shared/chrome.ts"
 import "./style.css"
 import { answerTo, isCounted, readCensus, setCounted, standing } from "../shared/community.ts"
+import { DETAIL_DAYS, FOLLOWING, MEMORY_MONTHS } from "../shared/consent.ts"
 import { formatDay, formatNumber, t } from "../shared/i18n.ts"
 import { gatherStars, paintConstellation } from "../shared/constellation.ts"
 import { byId, setAwayTitle } from "../shared/page.ts"
 import { NIGHT } from "../shared/postcard.ts"
 import { refreshAttendance } from "../shared/presence.ts"
+import { askOnce, createPrivacyNote } from "../shared/privacy.ts"
 import { offerShare } from "../shared/share.ts"
 import { columnLabels, DEED_TEXTS, deedShare, describe, percent, visitorCount } from "../shared/standings.ts"
+
+/** How long the cabinet remembers, in both languages. */
+const FORGETTING = [
+  `Votre adresse n’y est pas, votre appareil non plus. Ces détails s’effacent après ${DETAIL_DAYS} jours, le numéro ${MEMORY_MONTHS} mois après votre dernière visite, et tout de suite si vous changez d’avis.`,
+  `Your address is not in there, nor is your device. These details are erased after ${DETAIL_DAYS} days, the number ${MEMORY_MONTHS} months after your last visit, and all of it at once if you change your mind.`,
+]
 
 mountChrome({
   slug: "registre",
   title: t("Le registre", "The register"),
   notice: [
     t(
-      "Le cabinet compte les gestes, pas les gens. Quand vous répondez à une question sans le savoir, une colonne grandit d’une unité : « un trait de plus à sept pétales ». C’est tout ce qui est gardé.",
-      "The cabinet counts gestures, not people. When you answer a question without knowing it, a column grows by one: “one more line with seven petals”. That is all that is kept.",
+      "Le cabinet compte les gestes, pas les gens. Quand vous répondez à une question sans le savoir, une colonne grandit d’une unité : « un trait de plus à sept pétales ». C’est tout ce que le registre garde.",
+      "The cabinet counts gestures, not people. When you answer a question without knowing it, a column grows by one: “one more line with seven petals”. That is all the register keeps.",
     ),
     t(
-      "Aucun nom, aucun cookie, aucune adresse. Chaque réponse a son propre reçu, tiré au hasard et gardé par votre navigateur : lui seul peut la déplacer ou la retirer, et rien ne relie vos réponses entre elles.",
-      "No name, no cookie, no address. Each answer has its own random receipt, kept by your browser: nothing else can move or withdraw it, and nothing links your answers together.",
+      "Aucun nom, aucun cookie, aucune adresse. Chaque réponse a son propre reçu, tiré au hasard et gardé par votre navigateur : lui seul peut la déplacer ou la retirer. Rien ne relie vos réponses entre elles, ni à vos visites.",
+      "No name, no cookie, no address. Each answer has its own random receipt, kept by your browser: nothing else can move or withdraw it. Nothing links your answers together, nor to your visits.",
     ),
     t(
-      "Pour savoir combien de personnes sont là en ce moment, chaque page visible se signale avec un numéro tiré au hasard. Il n’est écrit nulle part et disparaît quand la page se ferme. Il arrive aussi qu’une page dise aux autres qu’on vient de la toucher : jamais où, ni avec quelle touche, ni qui.",
-      "To know how many people are here right now, each visible page makes itself known with a random number. It is not written down anywhere and disappears when the page closes. Now and then, a page may also tell the others that it has just been touched: never where, nor with which key, nor by whom.",
+      "Pour savoir combien de personnes sont là en ce moment, chaque page visible se signale avec un numéro tiré au hasard. Il n’est écrit nulle part et disparaît quand la page se ferme. Le cabinet en tire des totaux, heure par heure : quelle page, combien de temps, jusqu’où. Il arrive aussi qu’une page dise aux autres qu’on vient de la toucher : jamais où, ni avec quelle touche, ni qui.",
+      "To know how many people are here right now, each visible page makes itself known with a random number. It is not written down anywhere and disappears when the page closes. The cabinet only draws totals from it, hour by hour: which page, for how long, how far. Now and then, a page may also tell the others that it has just been touched: never where, nor with which key, nor by whom.",
+    ),
+    FOLLOWING === "ask"
+      ? t(
+          `Si vous avez accepté d’être reconnu, votre navigateur garde un numéro tiré au hasard, et le cabinet en fait un nom d’étoile. L’auteur voit sous ce nom vos visites : quels tiroirs, combien de temps, jusqu’où, ce que vous y trouvez, et les avis que vous donnez. ${FORGETTING[0]}`,
+          `If you agreed to be recognised, your browser keeps a number drawn at random, and the cabinet makes the name of a star out of it. Under that name, the author sees your visits: which drawers, for how long, how far, what you find in them, and the opinions you give. ${FORGETTING[1]}`,
+        )
+      : t(
+          `Votre navigateur garde un numéro tiré au hasard, sauf si vous refusez, et le cabinet en fait un nom d’étoile. L’auteur voit sous ce nom vos visites : quels tiroirs, combien de temps, jusqu’où, ce que vous y trouvez, et les avis que vous donnez. ${FORGETTING[0]}`,
+          `Your browser keeps a number drawn at random, unless you refuse, and the cabinet makes the name of a star out of it. Under that name, the author sees your visits: which drawers, for how long, how far, what you find in them, and the opinions you give. ${FORGETTING[1]}`,
+        ),
+    t("Les avis sur les expériences ne sont lus que par l’auteur.", "Opinions on the experiences are only read by the author."),
+    t(
+      "Comme sur la plupart des sites, le serveur tient aussi un journal de sécurité : l’adresse et le navigateur de qui demande une page, effacés au bout de deux semaines. Rien n’en passe dans le registre, ni dans les visites.",
+      "As on most sites, the server also keeps a security log: the address and the browser of whoever asks for a page, erased after two weeks. Nothing in it goes into the register, nor into the visits.",
     ),
     t(
-      "Quand quelqu’un arrive, répond ou trouve un secret, le cabinet le raconte aussitôt à son propriétaire, dans un salon Discord : « quelqu’un vient d’ouvrir un tiroir ». Il ne dit jamais qui, parce qu’il ne le sait pas.",
-      "When somebody arrives, answers or finds a secret, the cabinet immediately tells its owner, in a Discord channel: “somebody has just opened a drawer”. It never says who, because it does not know.",
+      "Quand quelqu’un arrive, répond ou trouve un secret, le cabinet le raconte aussitôt à son propriétaire, dans un salon Discord : « quelqu’un vient d’ouvrir un tiroir ». Il n’y dit jamais qui.",
+      "When somebody arrives, answers or finds a secret, the cabinet immediately tells its owner, in a Discord channel: “somebody has just opened a drawer”. It never says who.",
     ),
     t(
       `Une comparaison ne s’affiche qu’à partir de ${MIN_OTHERS} autres personnes.`,
@@ -173,8 +195,9 @@ function starWorth(census: Census): number {
 function renderLeave(): void {
   const isIn = isCounted()
   byId("leave").hidden = false
+  byId("visites").hidden = !isIn
   byId("leave-text").textContent = isIn
-    ? t("Vous êtes compté, sans votre nom. Vous pouvez sortir du registre : vos étoiles s’éteignent aussitôt.", "You are counted, without your name. You can leave the register: your stars go out at once.")
+    ? t("Vous êtes compté, sans votre nom. Vous pouvez sortir du registre : vos étoiles s’éteignent aussitôt, vos visites et vos avis sont effacés.", "You are counted, without your name. You can leave the register: your stars go out at once, your visits and your opinions are erased.")
     : t("Vous n’êtes plus dans le registre. Le cabinet ne compte plus rien de ce que vous faites.", "You are no longer in the register. The cabinet does not count anything you do.")
   byId("leave-button").textContent = isIn ? t("Sortir du registre", "Leave the register") : t("Revenir dans le registre", "Come back to the register")
 }
@@ -215,6 +238,9 @@ byId("leave-button").addEventListener("click", async (event) => {
   button.disabled = false
 })
 
+byId("visites-note").append(createPrivacyNote({ hasWayOut: false }))
+askOnce()
+
 // A single star does not make a constellation.
 byId("share").hidden = gatherStars(null).length < 2
 offerShare(byId("share"), ({ census }) => {
@@ -228,4 +254,7 @@ offerShare(byId("share"), ({ census }) => {
   }
 })
 
-void render()
+void render().then(() => {
+  // The page has only just found its length.
+  if (location.hash === "#visites") byId("visites").scrollIntoView()
+})

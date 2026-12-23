@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { basename, dirname, resolve } from "node:path"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { createCensusApi } from "./server/api.ts"
+import { openDesk } from "./server/desk.ts"
 import { Gatherings } from "./server/gathering.ts"
 import { Presence } from "./server/presence.ts"
 import { RoadStore } from "./server/road.ts"
@@ -54,7 +55,7 @@ function cleanUrls(): Plugin {
 /** Writes every page a second time under /en, and gives both versions what social networks and search engines look for. */
 function bilingualPages(): Plugin {
   let outDir = ""
-  const files = ["index.html", "registre/index.html", ...pages.map((page) => `experiences/${page}`)]
+  const files = ["index.html", "registre/index.html", "livre-d-or/index.html", ...pages.map((page) => `experiences/${page}`)]
   return {
     name: "bilingual-pages",
     configResolved(config) {
@@ -68,7 +69,7 @@ function bilingualPages(): Plugin {
         next()
       })
     },
-    transformIndexHtml: (_, { path, server }) => (server ? [] : previewTags(path, resolve(root, "public"))),
+    transformIndexHtml: (_, { path, server }) => (server || path.startsWith("/regie/") ? [] : previewTags(path, resolve(root, "public"))),
     closeBundle() {
       for (const file of files) {
         const target = resolve(outDir, "en", file)
@@ -87,10 +88,12 @@ function localCensus(): Plugin {
     const road = new RoadStore(file)
     const presence = new Presence()
     const answer = createCensusApi(store, presence, road, null, new Gatherings(presence, store, null, { rest: 0, settle: 0 }))
+    const desk = openDesk({ file: process.env.LABS_VISITS ?? resolve(root, "data/development-visits.sqlite"), key: process.env.LABS_PANEL })
     middlewares.use((request, response, next) => {
-      answer(request, response).then((isHandled) => !isHandled && next(), next)
+      desk.answer(request, response).then((isHandled) => isHandled || answer(request, response)).then((isHandled) => !isHandled && next(), next)
     })
     return () => {
+      desk.close()
       road.close()
       store.close()
     }
@@ -127,7 +130,7 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 900,
     rollupOptions: {
-      input: [resolve(root, "index.html"), resolve(root, "registre/index.html"), ...pages.map((page) => resolve(root, "experiences", page))],
+      input: [...["index.html", "registre/index.html", "livre-d-or/index.html", "regie/index.html"].map((page) => resolve(root, page)), ...pages.map((page) => resolve(root, "experiences", page))],
     },
   },
 })

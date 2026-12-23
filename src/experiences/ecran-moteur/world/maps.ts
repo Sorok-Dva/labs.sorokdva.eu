@@ -7,6 +7,8 @@ import franceLights from "./maps/france-lights.webp"
 import earthClouds from "./maps/earth-clouds.webp"
 import europeGround from "./maps/europe-ground.webp"
 import europeLights from "./maps/europe-lights.webp"
+import lateCretaceousLands from "./maps/late-cretaceous-lands.webp"
+import yucatanGround from "./maps/yucatan-ground.webp"
 import jupiter from "./maps/jupiter.webp"
 import mars from "./maps/mars.webp"
 import mercury from "./maps/mercury.webp"
@@ -18,7 +20,7 @@ import venus from "./maps/venus.webp"
 import moonGround from "./maps/moon-ground.webp"
 import moonHeights from "./maps/moon-heights.webp"
 
-const FILES = { earthGround, earthLights, franceGround, franceHeights, franceLights, moonGround, moonHeights, earthClouds, europeGround, europeLights, jupiter, mars, mercury, milkyWay, neptune, saturn, saturnRing, venus }
+const FILES = { earthGround, earthLights, franceGround, franceHeights, franceLights, moonGround, moonHeights, earthClouds, europeGround, europeLights, lateCretaceousLands, yucatanGround, jupiter, mars, mercury, milkyWay, neptune, saturn, saturnRing, venus }
 export type MapName = keyof typeof FILES
 
 /** Seen as they are, when the others are measures. */
@@ -49,7 +51,7 @@ export function readMap(name: MapName): THREE.Texture {
     texture = new THREE.Texture()
     waited.push(fill(texture, FILES[name]))
     texture.anisotropy = 8
-    if (!name.startsWith("france") && !name.startsWith("europe") && name !== "saturnRing") texture.wrapS = THREE.RepeatWrapping
+    if (!/^(france|europe|yucatan|saturnRing)/.test(name)) texture.wrapS = THREE.RepeatWrapping
     if (name.endsWith("Ground") || COLORS.has(name)) texture.colorSpace = THREE.SRGBColorSpace
     loaded.set(name, texture)
   }

@@ -112,11 +112,14 @@ void main() {
 }`
 
 const PAGE_FRAGMENT = /* glsl */ `
-uniform float light; varying vec2 vUv;
+uniform float light; uniform float isLab; uniform sampler2D lab; uniform vec4 place; varying vec2 vUv;
 void main() {
   vec2 edge = smoothstep(vec2(0.5), vec2(0.0), abs(vUv - 0.5));
   // A lit page, a little dimmer near its rim, as on any screen seen from the side.
-  gl_FragColor = vec4(mix(vec3(0.012, 0.014, 0.018), vec3(2.3, 2.45, 2.6) * (0.86 + 0.14 * sqrt(edge.x * edge.y)), light), 1.0);
+  vec3 page = vec3(2.3, 2.45, 2.6) * (0.86 + 0.14 * sqrt(edge.x * edge.y));
+  // Only the glow of this one is seen: the page itself is laid over it once the picture is developed.
+  if (isLab > 0.0) { vec2 at = (vUv - place.xy) / place.zw; vec3 c = at.y > 0.0 && at.y < 1.0 ? texture2D(lab, at).rgb : vec3(0.0); page = c * c * 2.2 + vec3(0.05, 0.07, 0.12); }
+  gl_FragColor = vec4(mix(vec3(0.012, 0.014, 0.018), page, light), 1.0);
 }`
 
 /** A device with its page lit, its light and the photons that leave it. The screen faces +z. */
@@ -125,8 +128,11 @@ export class Craft {
   readonly body = new THREE.Group()
   /** What the page sheds on the things around. */
   readonly lamp = new THREE.SpotLight("#e9f1ff", 0, 0, Math.PI * 0.47, 1, 1.35)
-  private readonly shared = { light: { value: 1 }, time: { value: 0 }, page: { value: new THREE.Vector2() }, reach: { value: 5.2 }, width: { value: 0.0042 }, pixel: { value: 0.001 }, veil: { value: 1 }, sparks: { value: 1 } }
+  private readonly shared = { light: { value: 1 }, time: { value: 0 }, page: { value: new THREE.Vector2() }, reach: { value: 5.2 }, width: { value: 0.0042 }, pixel: { value: 0.001 }, veil: { value: 1 }, sparks: { value: 1 }, isLab: { value: 0 }, lab: { value: null as THREE.Texture | null }, place: { value: new THREE.Vector4(0, 0, 1, 1) } }
   private id: DeviceId | null = null
+  /** The page itself. Its corners are rounded: by how much, in shares of its width. */
+  page: THREE.Object3D | null = null
+  round = 0
   private readonly photons: THREE.InstancedMesh
   private readonly beam: THREE.InstancedMesh
 
@@ -175,7 +181,8 @@ export class Craft {
     // Shapes measure their texture in units: here from one edge to the other.
     const [at, uv] = [sheet.getAttribute("position"), sheet.getAttribute("uv")]
     for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / page.x + 0.5, at.getY(i) / page.y + 0.5)
-    add(sheet, new THREE.ShaderMaterial({ uniforms: this.shared, vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: PAGE_FRAGMENT }), 0, 0, 0.0028)
+    this.round = Math.max(0.004, corner - rim) / page.x
+    this.page = add(sheet, new THREE.ShaderMaterial({ uniforms: this.shared, vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: PAGE_FRAGMENT }), 0, 0, 0.0028)
     if (id === "phone") {
       add(new THREE.ShapeGeometry(roundedShape(0.115, 0.032, 0.0159), 8), glass(), 0, height / 2 - 0.052, 0.0045)
       for (const [y, length, side] of [[0.2, 0.1, 1], [0.24, 0.055, -1], [0.13, 0.085, -1], [0.03, 0.085, -1]]) add(new RoundedBoxGeometry(0.012, length, 0.02, 3, 0.005), metal(), side * (width / 2 + 0.002), y, -depth / 2)
@@ -222,6 +229,19 @@ export class Craft {
     this.body.position.y = FITS[id].lift
   }
 
+  /** Width and height of the page, in its own units. */
+  get format(): THREE.Vector2 {
+    return this.shared.page.value
+  }
+
+  /** What is on the page: nothing but light, or the front page of the Labs. */
+  show(lab: { map: THREE.Texture; place: THREE.Vector4 } | null): void {
+    const { isLab, lab: map, place } = this.shared
+    isLab.value = lab ? 1 : 0
+    map.value = lab?.map ?? null
+    if (lab) place.value.copy(lab.place)
+  }
+
   /** `veil` is how much the beam itself is seen, `sparks` how much its grains are, and `pixel` the size of a pixel one unit away from the eye. */
   update(light: number, veil: number, sparks: number, time: number, pixel: number): void {
     this.shared.sparks.value = sparks
@@ -230,6 +250,8 @@ export class Craft {
     this.shared.light.value = light
     this.shared.time.value = time
     this.photons.visible = this.beam.visible = light > 0.004
-    this.lamp.intensity = light * 26
+    // A dark page sheds less light than a white one, and a warmer one.
+    this.lamp.intensity = light * (this.shared.isLab.value ? 11 : 26)
+    this.lamp.color.set(this.shared.isLab.value ? "#ffdcb8" : "#e9f1ff")
   }
 }

@@ -1,5 +1,6 @@
 import { mountChrome } from "../../shared/chrome.ts"
 import "./style.css"
+import { reach } from "../../shared/follow.ts"
 import { formatNumber, t } from "../../shared/i18n.ts"
 import { type CanvasSize, fitCanvas, reducedMotion, startLoop } from "../../shared/loop.ts"
 import { clamp, damping, lerp, TAU } from "../../shared/math.ts"
@@ -7,6 +8,7 @@ import { byId, setAwayTitle } from "../../shared/page.ts"
 import { BODY } from "../../shared/postcard.ts"
 import { offerShare } from "../../shared/share.ts"
 import { playNoise, playTone } from "../../shared/sound.ts"
+import { LeftBehind } from "../../shared/stray.ts"
 import { tell } from "../../shared/standings.ts"
 import { paintAnt, paintCrumb } from "./ant.ts"
 import { paintNest, paintSand } from "./desert.ts"
@@ -135,6 +137,7 @@ function stopHere(): void {
   walked = steps
   const homecoming = comeHome(out, steps, ROUNDS[round].legs)
   homecomings[round] = homecoming
+  reach((["home-1", "home-2", "home-3"] as const)[round])
   enter("verdict")
   playTone({ frequency: 330, duration: 0.5, gain: 0.14, type: "triangle" })
   const { gap, back } = homecoming
@@ -176,6 +179,7 @@ function showLegs(): void {
 
 function showEnd(): void {
   enter("end")
+  reach("end")
   tellLine(
     t("Les vraies fourmis se trompent pareil.", "Real ants get it wrong the same way."),
     t(
@@ -291,6 +295,7 @@ function advance(dt: number): void {
   walked += clamp(steps - walked, 0, Math.max(dt / 0.2, (steps - walked) * damping(9, dt)))
   if (phase === "out" && walked >= out) {
     enter("grab")
+    reach("crumb")
     playTone({ frequency: 660, duration: 0.25, gain: 0.12 })
     tellLine(t("Vous avez la miette.", "You have the crumb."))
   }
@@ -363,7 +368,11 @@ fitCanvas(canvas, (next) => (size = next))
 openRound(0)
 if (import.meta.env.DEV) Object.assign(window, { lab: { takeStep, stopHere, openRound, get phase() { return phase }, get out() { return out }, get steps() { return steps }, get homecomings() { return homecomings } } })
 
+const left = new LeftBehind("les-echasses", 1.6)
+const TOO_FAR = 12
+
 startLoop((dt) => {
   advance(dt)
   render()
+  left.update(dt, phase === "back" && antX() < -TOO_FAR, size.width / 2, size.height * 0.6 - 84)
 })
