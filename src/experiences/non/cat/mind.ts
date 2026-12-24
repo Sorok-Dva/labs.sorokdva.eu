@@ -36,18 +36,25 @@ export interface Territory {
 }
 
 /** Seconds of quiet before a perched cat takes an interest. */
-const INTEREST = 2.4
+const INTEREST = 1
 /** Seconds without anybody before it comes down on its own. */
-const ALONE = 26
+const ALONE = 12
+/** A hand that never keeps still ends up being looked at from closer all the same. */
+const CURIOUS = 6
 /** Nothing lasts for ever: after this, it lies down where it is and the visit goes on. */
-const LONGEST = 105
-/** How long the last mood lasts before the visit goes on. */
-const REST = 17
-const FAST = 16
+const LONGEST = 34
+/** How long the last mood lasts before the visit goes on: longer after a yes, and longer still while it is being stroked. */
+const REST = 5
+const WELCOME = 8
+const LONG_REST = 18
+const FAST = 18
+/** Decimetres per second under which a hand is a quiet one, and under which it is at least not a threat. */
+const QUIET = 5
+const BUSY = 11
 /** After how many steps of a following hand the cat has had enough. */
 const PURSUED = 2.4
 /** How many times it can be driven away. */
-const FLIGHTS = 3
+const FLIGHTS = 2
 /** Decimetres within which a gesture is felt. */
 const NEAR = 5.5
 
@@ -87,6 +94,8 @@ export class CatMind {
   private readonly lastHand = new Vector3()
   private side = 1
   private strokes = 0
+  /** Seconds since the last caress. */
+  private sinceStroke = 99
   /** Back where it came from, above everybody. */
   private isUp = false
   /** Where it is about to jump: it looks there first. */
@@ -96,12 +105,13 @@ export class CatMind {
   private pursuit = 0
   private flights = 0
   private hasTurned = false
+  private hasBeenPoked = false
 
   constructor(rig: CatRig, land: Territory, random: Random) {
     this.rig = rig
     this.land = land
     this.random = random
-    this.doubts = random() < 0.5 ? 2 : 3
+    this.doubts = random() < 0.5 ? 1 : 2
     const { at, heading } = land.perch
     rig.place(at.x, at.z, heading, "sit")
     this.will.posture = "sit"
@@ -110,7 +120,18 @@ export class CatMind {
 
   /** The cat has made up its mind, and has been left to it for a while. */
   get isDone(): boolean {
-    return this.verdict !== null && ["settled", "refusing", "apart"].includes(this.mood) && this.since > REST && this.route.length === 0
+    return this.verdict !== null && this.isResting && this.since > (this.mood !== "settled" ? REST : this.sinceStroke < 2.5 ? LONG_REST : WELCOME)
+  }
+
+  /** Something has just frightened it. */
+  get isAlarmed(): boolean {
+    return this.alarm > 0.05
+  }
+
+  /** The visitor leaves it alone, whatever it was about to do: that is an answer too. */
+  leaveAlone(): void {
+    if (this.verdict === null) this.keepApart()
+    this.route = []
   }
 
   get isResting(): boolean {
@@ -176,8 +197,10 @@ export class CatMind {
     this.age += dt
     this.alarm = Math.max(0, this.alarm - dt * 0.55)
     this.wince = Math.max(0, this.wince - dt * 2.4)
-    this.calm = hand.isOut && hand.speed < 3 ? this.calm + dt : hand.isOut && hand.speed < 8 ? this.calm : 0
-    if (hand.isOut && hand.speed < 3) this.trust = Math.min(0.96, this.trust + dt * 0.012)
+    // A hand always moves a little. What was gained by keeping still is lost bit by bit, not at once.
+    this.calm = !hand.isOut ? 0 : hand.speed < QUIET ? this.calm + dt : hand.speed < BUSY ? this.calm : Math.max(0, this.calm - dt * 3)
+    this.sinceStroke += dt
+    if (hand.isOut && hand.speed < QUIET) this.trust = Math.min(0.96, this.trust + dt * 0.012)
     if (this.mood !== "leaving") this.feel(dt, hand)
     this.act(dt, hand)
     this.travel(dt)
@@ -197,7 +220,9 @@ export class CatMind {
       this.trust = Math.max(0, this.trust - (isNear ? 0.24 : 0.05) * hand.pokes)
       this.wince = 1
       this.calm = 0
-      if (isNear) this.startle(hand)
+      // Everybody tries once.
+      if (isNear && this.hasBeenPoked) this.startle(hand)
+      this.hasBeenPoked = true
     } else if (hand.isOut && this.alarm < 0.35 && hand.speed > (isNear ? FAST : FAST * 2.6) && this.mood !== "perched") {
       this.trust = Math.max(0, this.trust - 0.12)
       this.startle(hand)
@@ -272,7 +297,7 @@ export class CatMind {
   }
 
   private come(): void {
-    this.pace = this.scares ? 2.5 : 3.1
+    this.pace = this.scares ? 3.4 : 4.4
     this.enter("coming")
   }
 
@@ -289,11 +314,12 @@ export class CatMind {
     switch (this.mood) {
       case "perched":
         if (this.calm > INTEREST) this.enter("watching")
-        else if (this.age > ALONE + 8 || isLate) this.comeDown()
+        else if (hand.isOut && this.age > CURIOUS) this.enter("watching")
+        else if (this.age > ALONE) this.comeDown()
         break
       case "watching":
-        if (!hand.isOut && this.since > ALONE) this.comeDown()
-        else if (this.calm > INTEREST + 1.8 + this.scares * 1.2 && this.alarm < 0.1) this.comeDown()
+        if (this.calm > INTEREST + 0.8 + this.scares * 0.6 && this.alarm < 0.1) this.comeDown()
+        else if (this.since > CURIOUS) this.comeDown()
         break
       case "descending":
         if (this.since > 0.6 && !rig.isLeaping) {
@@ -301,7 +327,7 @@ export class CatMind {
             this.hasTurned = true
             this.onSound("land")
           }
-          if (this.since > 2.1) {
+          if (this.since > 1.5) {
             if (hand.isOut) this.come()
             else {
               this.go(this.clear(new Vector3(clamp(rig.front.x * 0.4, -3, 3), 0, land.depth - 1.6)))
@@ -316,7 +342,7 @@ export class CatMind {
         if (!hand.isOut) {
           // Nobody there any more: it waits a little where it is.
           this.route = []
-          if (this.since > 12) this.keepApart()
+          if (this.since > 7) this.keepApart()
           break
         }
         const goal = this.meet(hand, 1.85)
@@ -334,8 +360,8 @@ export class CatMind {
       }
       case "doubting":
         if (isLate) return this.keepApart()
-        if (this.since > 2.8 + this.scares * 1.4 && (this.calm > 1.2 || !hand.isOut)) this.come()
-        else if (this.since > 14) this.keepApart()
+        if (this.since > 1.6 + this.scares * 0.8 && (this.calm > 0.5 || !hand.isOut)) this.come()
+        else if (this.since > 8) this.keepApart()
         break
       case "sniffing":
         if (!this.hasTurned && this.since > 0.7) {
@@ -343,11 +369,12 @@ export class CatMind {
           this.onSound("sniff")
         }
         if (!hand.isOut || distance > 3.4) return this.come()
-        if (this.since > 2.6 && this.calm > 0.5) {
+        if (isLate) return this.keepApart()
+        if (this.since > 1.7 && this.calm > 0.3) {
           // It can say no to somebody who did everything right.
           if (this.random() < clamp(0.34 + this.trust * 0.64, 0, 0.88)) {
             this.passes = 0
-            this.wanted = this.random() < 0.5 ? 2 : 3
+            this.wanted = this.random() < 0.5 ? 1 : 2
             this.onSound("trill")
             this.planPass(hand)
             this.enter("rubbing")
@@ -366,8 +393,10 @@ export class CatMind {
       case "settled":
         this.purr = Math.min(1, this.purr + dt * 0.1)
         // Even a caress can last too long.
-        if (hand.isOut && hand.speed > 0.6 && hand.speed < FAST && distance < 2.6) this.strokes += dt
-        else this.strokes = Math.max(0, this.strokes - dt * 0.4)
+        if (hand.isOut && hand.speed > 0.6 && hand.speed < FAST && distance < 2.6) {
+          this.strokes += dt
+          this.sinceStroke = 0
+        } else this.strokes = Math.max(0, this.strokes - dt * 0.4)
         if (this.strokes > 13 || this.trust < 0.3) this.decline(hand)
         break
       case "refusing":
@@ -378,8 +407,8 @@ export class CatMind {
         this.purr = 0
         if (this.route.length) break
         if (isLate || this.trust < 0.22) this.keepApart()
-        else if (this.since > 4 && this.calm > 3) this.come()
-        else if (this.since > 18) this.keepApart()
+        else if (this.since > 2.4 && this.calm > 1.4) this.come()
+        else if (this.since > 8) this.keepApart()
         break
       case "leaving":
         this.purr = Math.max(0, this.purr - dt * 0.35)
@@ -398,7 +427,7 @@ export class CatMind {
     const { front } = this.rig
     const from = front.x < hand.at.x ? 1 : -1
     const z = hand.at.z - 0.78
-    this.pace = 2.7
+    this.pace = 3.2
     this.route = [new Vector3(hand.at.x - from * 0.7, 0, z - 0.12), new Vector3(hand.at.x + from * 1.5, 0, z + 0.05), new Vector3(hand.at.x + from * 2.5, 0, z - 0.9)]
     if (this.passes + 1 < this.wanted) this.route.push(new Vector3(hand.at.x + from * 1.6, 0, z - 1.9))
   }
@@ -408,7 +437,7 @@ export class CatMind {
     const x = hand.isOut ? hand.at.x : front.x
     const side = Math.sign(front.x - x) || 1
     this.route = [new Vector3(x + side * 1.35, 0, this.land.depth - 0.9)]
-    this.pace = 2.4
+    this.pace = 2.9
     this.verdict = "came"
     this.strokes = 0
     this.enter("settled")

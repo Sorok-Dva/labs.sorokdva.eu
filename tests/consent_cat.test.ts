@@ -81,7 +81,7 @@ test("without a hand it lives its life, a little further away", () => {
 
 test("a hand that comes late is not too late", () => {
   const came = SEEDS.filter((seed) => meet(seed, (hand, seconds) => {
-    hand.isOut = seconds > 20
+    hand.isOut = seconds > 8
   }).verdict === "came")
   assert.ok(came.length > SEEDS.length / 2)
 })
@@ -104,11 +104,18 @@ test("whatever happens, it decides: nobody waits for ever", () => {
     if (Math.round(seconds * 60) % 37 === 0) hand.pokes = 1
     hand.isOut = seconds % 11 < 7
   }
-  for (const gesture of [() => {}, follow, wild]) {
+  // Somebody curious: the hand moves, then waits, then moves again. This one used to wait for ever.
+  const curious: Gesture = (hand, seconds) => {
+    hand.at.x = 1 + Math.sin(Math.floor(seconds / 2) * 2.1) * 1.4 * Math.min(1, (seconds % 2) / 0.35)
+  }
+  const poke: Gesture = (hand, seconds) => {
+    if (Math.round(seconds * 60) % 180 === 0) hand.pokes = 1
+  }
+  for (const gesture of [() => {}, follow, wild, curious, poke]) {
     for (const seed of SEEDS) {
       const { verdict, seconds } = meet(seed, gesture)
       assert.ok(verdict !== null, "a decision")
-      assert.ok(seconds < 100, `${seconds} s`)
+      assert.ok(seconds < 45, `${seconds} s`)
     }
   }
 })

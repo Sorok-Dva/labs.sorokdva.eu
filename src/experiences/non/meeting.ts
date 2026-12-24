@@ -1,7 +1,8 @@
 import { Raycaster, Vector2, Vector3 } from "three"
-import { clamp, damping, lerp } from "../../shared/math.ts"
+import { clamp, damping, lerp, smoothstep } from "../../shared/math.ts"
 import { byId } from "../../shared/page.ts"
 import { createRandom, randomSeed } from "../../shared/random.ts"
+import { Arm } from "./arm.ts"
 import { DAWN_COAT, EVENING_COAT } from "./cat/coat.ts"
 import { CatMind, type Hand as CatHand, type Mood, type Territory, type Verdict } from "./cat/mind.ts"
 import { Prints } from "./cat/prints.ts"
@@ -9,10 +10,9 @@ import { CatRig } from "./cat/rig.ts"
 import type { Way } from "./compass.ts"
 import { CORNER, Hall } from "./hall.ts"
 import { type Hill, STONE } from "./hill.ts"
-import { drawPalm, LENGTH, TIP } from "./palm.ts"
 import type { Show } from "./show.ts"
 import { loops, play } from "./sound.ts"
-import { CAT } from "./words.ts"
+import { CAT, type Line } from "./words.ts"
 import type { World } from "./world.ts"
 
 /** How a way ends: with the cat, or in the other way. */
@@ -35,8 +35,15 @@ export interface Meeting {
   end(): void
 }
 
-/** Length of a hand, in decimetres. */
-const HAND = 1.9
+/** Length of a hand that hangs, in decimetres. */
+const HAND = 1.45
+/** How far a hand can go in a second when somebody taps somewhere else, in decimetres. */
+const GLIDE = 10
+/** Seconds before the visitor may leave the cat alone, and between two sentences. */
+const LONG_ENOUGH = 7
+const SPOKEN = 1.7
+/** How loose the fingers are: they only open for a caress. */
+const CURL: Partial<Record<Mood, number>> = { sniffing: 0.55, rubbing: 0.25, settled: 0.25 }
 const PICTURES = [[1080, 1350], [1080, 1920]] as const
 
 /** The cat was already there. It looks elsewhere until somebody holds out a hand. */
@@ -71,39 +78,60 @@ export async function sitCat(show: Show, world: World, place: Hall | Hill): Prom
   const ray = new Raycaster()
   const screen = new Vector2()
   const aim = new Vector3()
+  /** Where the hand is on the page. It follows whoever moves it, a little later. */
+  const held = { x: hand.x, y: hand.y }
+  /** Where it is seen: always within reach of the cat, never lower than its paws. */
+  const seen = new Vector3()
+  /** A finger does not have to stay down: a hand that was held out once stays there. */
+  let isPlaced = false
+  const button = byId<HTMLButtonElement>("leave")
+  let isOverButton = false
+  button.onpointerenter = () => (isOverButton = true)
+  button.onpointerleave = () => (isOverButton = false)
   let isOffered = false
   let hasMet = false
   /** Nobody holds out a hand before having seen the cat. */
   let since = 0
   let lastTap = -10
-  /** Where the hand comes from: the side the cat is not on. */
+  let pokedAt = -10
   let reach = 0
   let scale = 60
-  let side = 1
-  let lean = 0.62
 
   const tend = show.each((dt) => {
     since += isOffered ? dt : 0
     place.isStill = show.isStill
     if (isOffered) place.pointerX = 0
     const { camera } = place
-    ray.setFromCamera(screen.set((hand.x / innerWidth) * 2 - 1, 1 - (hand.y / innerHeight) * 2), camera)
+    const isLight = !hand.isTouch && !hand.isKeyboard
+    // Asked as presses: a quick tap can begin and end between two pictures.
+    const presses = isOffered ? hand.takePokes() : 0
+    if (presses && !isLight && !isPlaced) {
+      isPlaced = true
+      // It comes out where the finger is, and has not crossed anything.
+      ;[held.x, held.y] = [hand.x, hand.y]
+    }
+    const gap = Math.hypot(hand.x - held.x, hand.y - held.y)
+    const follow = Math.min(gap * damping(isLight ? 16 : 7, dt), isLight ? Infinity : GLIDE * scale * dt)
+    if (gap > 0.01) [held.x, held.y] = [held.x + ((hand.x - held.x) / gap) * follow, held.y + ((hand.y - held.y) / gap) * follow]
+    ray.setFromCamera(screen.set((held.x / innerWidth) * 2 - 1, 1 - (held.y / innerHeight) * 2), camera)
     const { origin, direction } = ray.ray
     aim.copy(direction).multiplyScalar((land.depth - origin.z) / direction.z).add(origin)
     aim.x = clamp(aim.x, -land.reach - 0.6, land.reach + 0.6)
     aim.y = clamp(aim.y, 0.55 + (isHall ? 0 : place.ground(aim.x, land.depth)), 5)
+    seen.copy(aim).project(camera)
     const speed = felt.isOut && dt > 0 ? felt.at.distanceTo(aim) / dt : 0
     felt.speed += (Math.min(speed, 90) - felt.speed) * damping(12, dt)
     felt.at.copy(aim)
-    felt.isOut = isOffered && since > 1.2 && hand.isOut
-    felt.pokes = isOffered ? hand.takePokes() : 0
-    // Holding out a finger or a key is how the hand comes. Tapping again and again is something else.
+    felt.isOut = isOffered && since > 0.5 && !isOverButton && (isLight || isPlaced)
+    felt.pokes = presses
+    // A tap holds out the hand, or moves it. Tapping again and again is something else.
     if (felt.pokes && (hand.isTouch || hand.isKeyboard)) {
       if (show.now - lastTap > 0.9) felt.pokes = 0
       lastTap = show.now
     }
+    if (felt.pokes) pokedAt = show.now
     // Before that, it has all its time.
-    if (!hasMet) mind.age = Math.min(mind.age, 20)
+    if (!hasMet) mind.age = Math.min(mind.age, 5)
     rig.update(dt, mind.update(dt, felt))
     body.pose(rig.joints, rig.face)
     const day = isHall ? 1 : 0.12 + place.day * 0.88
@@ -111,23 +139,15 @@ export async function sitCat(show: Show, world: World, place: Hall | Hill): Prom
     loops.purring.level = mind.purr * 0.85
     // Size of a decimetre at the depth of the hand.
     scale = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, camera.position.z - land.depth))
-    document.body.classList.toggle("is-handling", isOffered && !hand.isTouch)
+    document.body.classList.toggle("is-handling", isOffered && isLight && !isOverButton)
   })
 
-  const palm = drawPalm()
+  const arm = new Arm()
   const dropHand = show.front.add(({ context, width, height }, dt) => {
     reach += ((felt.isOut ? 1 : 0) - reach) * (show.isStill ? 1 : damping(felt.isOut ? 6 : 4, dt))
-    if (reach < 0.01) return
-    const size = (HAND * scale) / LENGTH
-    // The arm comes from the bottom of the page, and leans like an arm does.
-    // It comes from one side of the page, and stays the same hand.
-    if (reach < 0.06) side = hand.x < width / 2 ? -1 : 1
-    lean += (side * 0.62 - lean) * (show.isStill ? 1 : damping(5, dt))
-    const breath = show.isStill ? 0 : Math.sin(show.now * 1.4) * 1.5
-    context.translate(hand.x, hand.y + breath + (1 - reach) * (height - hand.y + LENGTH * size))
-    context.rotate(-lean)
-    context.scale(-side * size, size)
-    context.drawImage(palm, -TIP.x, -TIP.y)
+    const isStroking = mind.mood === "settled" && felt.speed > 0.6 && felt.at.distanceTo(rig.front) < 4
+    const curl = isStroking ? 0 : (CURL[mind.mood] ?? 0.4)
+    arm.draw(context, { x: ((seen.x + 1) / 2) * width, y: ((1 - seen.y) / 2) * height, size: HAND * scale, width, height, reach: smoothstep(0, 1, reach), curl, isStill: show.isStill }, dt)
   })
 
   const photographs = new Map<string, HTMLCanvasElement>()
@@ -137,24 +157,53 @@ export async function sitCat(show: Show, world: World, place: Hall | Hill): Prom
 
   return {
     async meet() {
-      await show.say(CAT.noButtons, 0.4)
+      await show.say(CAT.turn, 0.5)
       await show.hush()
       hand.listen(true, show.text(CAT.help))
       hand.takePokes()
       isOffered = hasMet = true
       mind.age = 0
-      if (hand.isKeyboard) show.whisper(CAT.keys, 7)
-      else if (hand.isTouch || matchMedia("(pointer: coarse)").matches) show.whisper(CAT.finger, 6)
-      let hasSaid = false
-      await show.until(() => {
-        if (mind.mood === "refusing" && mind.isResting && mind.since > 3 && !hasSaid) {
-          hasSaid = true
-          show.whisper(CAT.declined, 5)
+      document.body.classList.add("is-meeting")
+      const offer = hand.isKeyboard ? CAT.offer.keys : hand.isTouch || matchMedia("(pointer: coarse)").matches ? CAT.offer.touch : CAT.offer.mouse
+      show.show(offer)
+
+      // The cat never speaks. What it does is written, one thing at a time, and long enough to be read.
+      let spoken: Line = offer
+      let spokenAt = show.now
+      let speaking = Promise.resolve()
+      let isLeft = false
+      const sign = (): Line => {
+        if (show.now - pokedAt < 2.2) return CAT.poked
+        const { mood } = mind
+        if (mood === "perched" || mood === "leaving" || !(felt.isOut || mind.verdict)) return offer
+        if (mood === "doubting" && mind.isAlarmed) return CAT.tooFast
+        if (mood === "watching" && mind.since > 2) return offer
+        return CAT.signs[mood]
+      }
+      const read = show.each(() => {
+        const line = sign()
+        if (line !== spoken && show.now - spokenAt > SPOKEN) {
+          ;[spoken, spokenAt] = [line, show.now]
+          speaking = show.hush().then(() => show.show(line))
         }
-        // One look at it while it is there, to be taken away by those who want to.
-        if (!photographs.size && mind.isResting && mind.since > 7) photograph()
-        return mind.isDone
+        const isDecided = mind.verdict !== null && mind.isResting
+        if (button.hidden && (isDecided || since > LONG_ENOUGH)) button.hidden = false
+        const label = show.text(isDecided ? CAT.goOn : CAT.leave)
+        if (button.textContent !== label) button.textContent = label
       })
+      button.onclick = () => (isLeft = true)
+      await show.until(() => {
+        // One look at it while it is there, to be taken away by those who want to.
+        if (!photographs.size && mind.isResting && mind.since > 3) photograph()
+        return mind.isDone || isLeft
+      })
+      read()
+      await speaking
+      await show.hush()
+      document.body.classList.remove("is-meeting")
+      button.hidden = true
+      isOverButton = false
+      if (isLeft) mind.leaveAlone()
       if (!photographs.size) photograph()
       return mind.verdict ?? "apart"
     },
@@ -184,6 +233,8 @@ export async function sitCat(show: Show, world: World, place: Hall | Hill): Prom
       document.body.classList.remove("is-handling")
     },
     end() {
+      button.hidden = true
+      document.body.classList.remove("is-meeting")
       tend()
       dropHand()
       loops.purring.level = 0
