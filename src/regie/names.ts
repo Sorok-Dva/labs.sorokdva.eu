@@ -39,6 +39,7 @@ const STAGE_NAMES: { [P in Experience]: Record<(typeof STAGES)[P][number], strin
   "bouchon-fantome": { driving: t("démarre", "sets off"), arrived: t("arrive, fin", "arrives, end"), again: t("repart", "sets off again") },
   non: { room: t("la pièce", "the room"), way: t("un des deux chemins", "one of the two ways"), cat: t("le chat", "the cat"), question: t("la vraie question", "the real question"), end: t("la fin", "the end") },
   "un-peu-plus-tot": { company: t("12 s de compagnie", "12 s of company"), alone: t("le bleu s’arrête", "the blue one stops"), outside: t("vu du dehors", "seen from outside"), held: t("tient maintenant, fin", "holds now, end"), again: t("une autre vie", "another life") },
+  "retournez-vous": { turned: t("se retourne", "turns around"), late: t("le décor est en retard", "the scenery is late"), caught: t("a lu un mot", "read a word"), above: t("vu d’en haut", "seen from above"), question: t("la question, fin", "the question, end"), witness: t("a demandé à quelqu’un", "asked somebody"), mirror: t("a lu dans le miroir", "read in the mirror"), night: t("a dormi", "slept"), price: t("le prix du monde", "the price of the world") },
 }
 
 const FIND_NAMES: Record<Moment, string> = {

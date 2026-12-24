@@ -504,6 +504,105 @@ function createBraid(): Specimen {
   }
 }
 
+/** A house and its tree, inked on one side of a board. The other side is only what holds it up. */
+function drawBoard(isFront: boolean): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas")
+  canvas.width = 576
+  canvas.height = 512
+  const context = canvas.getContext("2d")!
+  const random = createRandom(9)
+  // Cut out of paper, a little outside of the lines.
+  const outline = new Path2D("M60 500V190L38 178L196 44L236 74V40H282V112L352 172L336 188V262A104 104 0 1 1 470 404V500Z")
+  if (!isFront) {
+    context.translate(canvas.width, 0)
+    context.scale(-1, 1)
+  }
+  context.fillStyle = "#fdfcf7"
+  context.fill(outline)
+  context.clip(outline)
+  const wash = (color: string, alpha: number, shape: string): void => {
+    context.globalAlpha = alpha
+    context.fillStyle = color
+    context.fill(new Path2D(shape))
+    context.globalAlpha = 1
+  }
+  /** One line of ink, by a hand that is not a machine. */
+  const ink = (width: number, ...points: number[]): void => {
+    context.lineWidth = width
+    context.beginPath()
+    for (let i = 0; i + 3 < points.length; i += 2) {
+      const [x, y, toX, toY] = points.slice(i, i + 4).map((at) => at + (random() - 0.5) * 5)
+      context.moveTo(x, y)
+      context.quadraticCurveTo((x + toX) / 2 + (random() - 0.5) * 7, (y + toY) / 2 + (random() - 0.5) * 7, toX, toY)
+    }
+    context.stroke()
+  }
+  context.lineCap = "round"
+  if (isFront) {
+    context.strokeStyle = "#23262e"
+    wash("#f2b3b0", 0.85, "M78 188H318V492H78Z")
+    wash("#d9694c", 0.85, "M52 184L196 62L342 180L326 190H70Z")
+    wash("#8fbf7a", 0.8, "M352 200C420 150 530 220 510 310C500 390 400 400 360 350Z")
+    wash("#5f9a58", 0.55, "M400 250C470 240 520 300 480 350C440 390 380 350 400 250Z")
+    ink(5, 78, 190, 78, 492, 318, 492, 318, 190)
+    ink(6, 50, 186, 196, 60, 344, 182, 50, 186)
+    ink(5, 242, 98, 242, 48, 276, 48, 276, 122)
+    ink(5, 430, 340, 428, 492)
+    ink(4, 430, 380, 460, 344)
+    for (let i = 0; i < 9; i++) {
+      const [from, to] = [(i / 9) * TAU, ((i + 1.12) / 9) * TAU]
+      ink(4, 432 + Math.cos(from) * 88, 282 + Math.sin(from) * 88, 432 + Math.cos(to) * 88, 282 + Math.sin(to) * 88)
+    }
+    for (const [x, y] of [[104, 226], [226, 226], [226, 360]]) {
+      wash("#3f7f96", 0.75, `M${x} ${y}h16v70h-16zM${x + 52} ${y}h16v70h-16z`)
+      wash("#cfe3ec", 0.9, `M${x + 16} ${y}h36v70h-36z`)
+      ink(4, x + 16, y, x + 52, y, x + 52, y + 70, x + 16, y + 70, x + 16, y)
+      ink(3, x + 34, y, x + 34, y + 70)
+    }
+    wash("#2f5d7c", 0.85, "M112 370h56v122h-56z")
+    ink(4, 112, 492, 112, 370, 168, 370, 168, 492)
+  } else {
+    context.strokeStyle = "#b98d5a"
+    ink(20, 92, 200, 92, 500)
+    ink(20, 304, 200, 304, 500)
+    ink(20, 84, 250, 312, 250)
+    ink(16, 96, 480, 300, 262)
+    ink(16, 432, 220, 432, 500)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+/** A piece of scenery. It turns around, stops, and waits to be believed. */
+function createFacade(): Specimen {
+  const group = new THREE.Group()
+  const board = new THREE.PlaneGeometry(0.9, 0.8)
+  const face = (isFront: boolean): THREE.Mesh => {
+    const mesh = new THREE.Mesh(board, new THREE.MeshBasicMaterial({ map: drawBoard(isFront), color: isFront ? "#f4f0ea" : "#cfc6ba", alphaTest: 0.5 }))
+    mesh.position.z = isFront ? 0.006 : -0.006
+    if (!isFront) mesh.rotation.y = Math.PI
+    return mesh
+  }
+  const wood = new THREE.MeshStandardMaterial({ color: "#b98d5a", emissive: "#5e3f1f", emissiveIntensity: 0.4, roughness: 0.8 })
+  const strut = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.6, 0.03), wood)
+  strut.position.set(-0.12, -0.12, -0.14)
+  strut.rotation.x = 0.48
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.29), wood)
+  foot.position.set(-0.12, -0.375, -0.145)
+  group.add(face(true), face(false), strut, foot)
+  return {
+    group,
+    update(time) {
+      // Seven seconds: mostly the good side, then a glance at the other one.
+      const now = time % 7
+      const ease = (from: number): number => THREE.MathUtils.smoothstep(now, from, from + 1.1)
+      group.rotation.set(0.06, (ease(3.9) + ease(5.7)) * Math.PI + Math.sin(time * 0.6) * 0.22 - 0.1, 0)
+    },
+  }
+}
+
 const FACTORIES: Record<SpecimenKind, () => Specimen> = {
   microcosm: createDrop,
   swarm: createSchool,
@@ -517,6 +616,7 @@ const FACTORIES: Record<SpecimenKind, () => Specimen> = {
   ant: createStiltedAnt,
   ring: createRingRoad,
   braid: createBraid,
+  facade: createFacade,
 }
 
 export function createSpecimen(kind: SpecimenKind): Specimen {

@@ -85,6 +85,7 @@ const ENTRIES: Entry[] = [
   { question: "ant-overshoot", title: t("De combien ont-ils dépassé le nid ?", "How far past the nest did they go?"), path: "/experiences/les-echasses", invitation: t("Rentrer au nid", "Go back to the nest") },
   { question: "jam-slowest", title: t("Jusqu’où ont-ils ralenti ?", "How slow did they get?"), path: "/experiences/bouchon-fantome", invitation: t("Prendre le volant", "Take the wheel") },
   { question: "time-together", title: t("Combien de temps ont-ils tenu compagnie au petit bleu ?", "How long did they keep the little blue one company?"), path: "/experiences/un-peu-plus-tot", invitation: t("Aller le voir", "Go and see it") },
+  { question: "turn-fastest", title: t("En combien de temps se sont-ils retournés ?", "How fast did they turn around?"), path: "/experiences/retournez-vous", invitation: t("Se retourner", "Turn around") },
 ]
 
 /** Longest row, in stars. */

@@ -34,7 +34,7 @@ export const QUESTIONS = {
   "went-inside": deed(),
   "convinced-no": deed(),
   "became-specimen": deed(),
-  "first-drawer": choice("microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "fake", "eyes", "slam", "about", "recursive", "stuck", "random", "empty", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome", "un-peu-plus-tot"),
+  "first-drawer": choice("microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "fake", "eyes", "slam", "about", "recursive", "stuck", "random", "empty", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome", "un-peu-plus-tot", "retournez-vous"),
   "extinct-species": amount(2, 5, 10, 20, 50, 100),
   "fish-convinced": amount(10, 15, 20, 25, 30, 40, 60),
   // The last four limits are the appointments of the forest: 42 seconds, minutes, hours and years.
@@ -69,6 +69,8 @@ export const QUESTIONS = {
   "no-cat": choice("came", "declined", "apart"),
   // Seconds spent next to the little blue one, the first time, when nobody knows yet.
   "time-together": amount(5, 9, 12, 14, 16, 18, 20, 23),
+  // Milliseconds of the quickest half-turn. Nobody goes under 120.
+  "turn-fastest": amount(150, 200, 250, 300, 400, 600, 1000),
 } satisfies Record<string, Question>
 
 export type QuestionId = keyof typeof QUESTIONS
@@ -104,7 +106,7 @@ export interface Census {
 }
 
 /** Where somebody can be: in front of the cabinet, in one of its drawers, or reading the register or the guestbook. */
-export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome", "livre-d-or", "non", "un-peu-plus-tot"] as const
+export const PLACES = ["cabinet", "registre", "microcosm", "drone-swarm", "foret-procedurale", "illusions-visuelles", "fractales-vivantes", "lettres-muettes", "le-detour", "personne-1-resultat", "ecran-moteur", "les-echasses", "bouchon-fantome", "livre-d-or", "non", "un-peu-plus-tot", "retournez-vous"] as const
 
 export type Place = (typeof PLACES)[number]
 

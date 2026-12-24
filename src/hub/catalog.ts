@@ -1,6 +1,6 @@
 import { t } from "../shared/i18n.ts"
 
-export type SpecimenKind = "microcosm" | "swarm" | "forest" | "illusions" | "fractals" | "letters" | "cat" | "magnifier" | "phone" | "ant" | "ring" | "braid"
+export type SpecimenKind = "microcosm" | "swarm" | "forest" | "illusions" | "fractals" | "letters" | "cat" | "magnifier" | "phone" | "ant" | "ring" | "braid" | "facade"
 export type DrawerKind = "experience" | "fake" | "eyes" | "slam" | "recursive" | "stuck" | "random" | "empty" | "about"
 
 export interface Experience {
@@ -117,6 +117,15 @@ export const EXPERIENCES: Experience[] = [
     specimen: "braid",
     isNew: true,
   },
+  {
+    id: "retournez-vous",
+    path: "/experiences/retournez-vous",
+    title: t("Retournez-vous", "Turn around"),
+    line: t("Une place de village. Regardez derrière vous, vite.", "A village square. Look behind you, quickly."),
+    color: "#f4a6bb",
+    specimen: "facade",
+    isNew: true,
+  },
 ]
 
 export interface DrawerSpec {
@@ -146,14 +155,15 @@ export const DRAWERS: DrawerSpec[] = [
   { kind: "eyes", x: 2, y: 1, w: 1, h: 1, label: t("Chut", "Shh") },
   experienceDrawer("illusions-visuelles", 3, 1, 2, 2),
   experienceDrawer("personne-1-resultat", 5, 1, 2, 2),
-  experienceDrawer("lettres-muettes", 0, 2, 3, 1),
+  experienceDrawer("lettres-muettes", 0, 2, 2, 1),
+  { kind: "random", x: 2, y: 2, w: 1, h: 1, label: t("Hasard", "Random") },
   experienceDrawer("foret-procedurale", 0, 3, 4, 2),
   experienceDrawer("le-detour", 4, 3, 2, 1),
   { kind: "about", x: 6, y: 3, w: 1, h: 1, label: "42" },
   { kind: "recursive", x: 4, y: 4, w: 1, h: 1, label: "Labs" },
   experienceDrawer("ecran-moteur", 5, 4, 2, 1),
   experienceDrawer("les-echasses", 0, 5, 2, 1),
-  { kind: "random", x: 2, y: 5, w: 2, h: 1, label: t("Au hasard", "At random") },
+  experienceDrawer("retournez-vous", 2, 5, 2, 1),
   { kind: "stuck", x: 4, y: 5, w: 1, h: 1, label: t("Coincé", "Stuck") },
   experienceDrawer("fractales-vivantes", 5, 5, 2, 2),
   experienceDrawer("bouchon-fantome", 0, 6, 2, 1),

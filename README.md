@@ -1,6 +1,6 @@
 # Labs, cabinet de curiosités numériques
 
-Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, treize expériences plein écran et un registre anonyme de ce que font les visiteurs.
+Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, quatorze expériences plein écran et un registre anonyme de ce que font les visiteurs.
 
 ```sh
 npm install
@@ -213,6 +213,12 @@ node tools/find_exceptions.ts aligned.txt
 Tout ce qui bouge sur la page pendant 42 secondes est gardé, à raison de trente tranches par seconde, puis montré d'un bloc : deux dimensions d'espace, une de temps. Dans `src/experiences/un-peu-plus-tot/`, `life.ts` contient les règles, sans aucune image (`npm test` vérifie que personne ne saute ni ne sort de la page, et que la fin du petit bleu est tirée au sort avant le premier geste). `solid.ts` montre le bloc en 3D. Un empilement strict se déchire dès qu'un geste est brusque : `thread.ts` arrondit donc chaque trajet sur un dixième de seconde environ, puis en fait un fil qui s'amincit quand on le tire. Le début et la fin n'y changent pas de place, les gestes calmes à peine. `flat.ts` montre les tranches elles-mêmes, sans WebGL.
 
 Pendant la première vie, `guide.ts` choisit la phrase qui dit ce qui se passe, et le petit bleu joue (`life.ts`). Les jeux n'allongent jamais les 42 secondes : leurs durées sont des parts du temps qui lui reste. À la fin, le bloc se rejoue seul dans les deux sens, sauf si le visiteur a demandé moins d'animations.
+
+## Retournez-vous : ce qui n'est pas dessiné
+
+Une place de 42 choses autour d'un tabouret (`src/experiences/retournez-vous/square.ts`), dessinées trait par trait par du code (`pen.ts`, `drawings.ts`). `Workshop` (`gaze.ts`) ne garde en mémoire que ce qui est devant les yeux, avec 34° de marge, et le dessine à la vitesse de cinq mains. Le reste n'est qu'un mot. Les mains se fatiguent à chaque demi-tour (`zealAfter`), pour que tout le monde finisse par aller plus vite qu'elles. `paper.ts` montre la place en 3D, `plain.ts` sans WebGL. Vue d'en haut, `layout.ts` cherche la hauteur d'où toutes les maisons tiennent dans l'image et une place pour chaque mot (`npm test` vérifie qu'aucun n'en touche un autre, du téléphone au grand écran).
+
+Viennent ensuite trois objections, dans `doubts.ts` : un passant, un miroir, une nuit de sommeil. Chacune oblige la place à retenir une chose de plus (`facts.ts`), et rien de ce qui a été dit ne change après coup. Aucun texte n'avance tout seul : c'est le visiteur qui passe à la suite.
 
 ## Non : une expérience sur le consentement
 

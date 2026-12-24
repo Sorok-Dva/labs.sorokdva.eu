@@ -57,6 +57,7 @@ const PHRASES: Partial<Record<QuestionId, Phrase>> = {
   "jam-slowest": amountPhrase("above", "ont moins ralenti", "slowed down less"),
   "no-cat": samePhrase("ont eu la même réponse du chat", "got the same answer from the cat"),
   "time-together": amountPhrase("below", "lui ont tenu compagnie moins longtemps", "kept it company for less time"),
+  "turn-fastest": amountPhrase("above", "se sont retournés moins vite", "were slower to turn around"),
 }
 
 export function describe(question: QuestionId, standing: Standing | null): string | null {
@@ -103,6 +104,7 @@ export const DRAWER_NAMES: Record<string, string> = {
   "les-echasses": t("Les échasses", "The stilts"),
   "bouchon-fantome": t("Le bouchon fantôme", "The phantom jam"),
   "un-peu-plus-tot": t("Un peu plus tôt", "A little earlier"),
+  "retournez-vous": t("Retournez-vous", "Turn around"),
   fake: t("Vrai", "Real"),
   eyes: t("Chut", "Shh"),
   slam: t("Non", "No"),
@@ -166,10 +168,11 @@ const UNITS: Partial<Record<QuestionId, string>> = {
   "ant-overshoot": t(" pas", " steps"),
   "jam-slowest": " km/h",
   "time-together": " s",
+  "turn-fastest": " ms",
 }
 
 /** Amounts that are not whole numbers: columns then share their limits. */
-const CONTINUOUS: ReadonlySet<QuestionId> = new Set(["eye-error", "ant-home", "ant-overshoot", "time-together"])
+const CONTINUOUS: ReadonlySet<QuestionId> = new Set(["eye-error", "ant-home", "ant-overshoot", "time-together", "turn-fastest"])
 
 /** Names of the columns of a question, in the words of its page. */
 export function columnLabels(question: QuestionId): string[] {

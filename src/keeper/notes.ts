@@ -32,6 +32,7 @@ const RANKED: readonly [drawer: string, figure: Figure, shape: string][] = [
   ["recursive", [4, 6, 1], t("un trèfle dans un losange", "a clover in a diamond")],
   ["stuck", [1, 7, 1], t("une croix et quatre losanges", "a cross and four diamonds")],
   ["un-peu-plus-tot", [2, 8, 1], t("un octogone autour d’un coussin", "an octagon around a cushion")],
+  ["retournez-vous", [3, 7, 1], t("une croix et quatre galets", "a cross and four pebbles")],
 ]
 
 /** What each drawer of the furniture sounds like, and what its dust draws. */
