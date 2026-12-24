@@ -12,7 +12,7 @@ interface Place {
 }
 
 /**
- * The nineteen drawers as buttons, for whoever has no mouse, no eyes or no 3D.
+ * The twenty drawers as buttons, for whoever has no mouse, no eyes or no 3D.
  * With the furniture behind them they are not seen, only the outline of the one that has the focus is.
  */
 export class Board {

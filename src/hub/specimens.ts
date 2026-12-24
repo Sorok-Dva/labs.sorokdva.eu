@@ -471,6 +471,39 @@ function createRingRoad(): Specimen {
   }
 }
 
+/** Two lives wound around each other, seen from outside of time. One stops before the other. */
+function createBraid(): Specimen {
+  const group = new THREE.Group()
+  const [length, end] = [0.86, 0.68]
+  const thread = (color: string, radius: number, reach: number, at: (along: number) => [number, number]): THREE.Mesh => {
+    const points = Array.from({ length: 90 }, (_, i) => {
+      const along = (i / 89) * reach
+      const [y, z] = at(along)
+      return new THREE.Vector3((along - 0.5) * length, y, z)
+    })
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 220, radius, 14)
+    return new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.32, roughness: 0.34 }))
+  }
+  const way = (along: number): [number, number] => [Math.sin(along * 5.2) * 0.06, Math.cos(along * 3.7) * 0.05]
+  const you = thread("#e23f1c", 0.036, 1, way)
+  const blue = thread("#2a50e0", 0.02, end, (along) => {
+    const [y, z] = way(along)
+    const near = 0.07 + Math.max(0, 0.3 - along) * 0.28
+    return [y + Math.sin(along * 34) * near, z + Math.cos(along * 34) * near]
+  })
+  const glass = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(length, 0.36, 0.36)), new THREE.LineBasicMaterial({ color: "#f7d9cd", transparent: true, opacity: 0.6 }))
+  const now = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ color: "#fff1ea", transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }))
+  now.rotation.y = Math.PI / 2
+  group.add(you, blue, glass, now)
+  return {
+    group,
+    update(time) {
+      now.position.x = Math.sin(time * 0.5) * length * 0.48
+      group.rotation.set(0.3 + Math.sin(time * 0.37) * 0.1, Math.sin(time * 0.22) * 0.5, 0)
+    },
+  }
+}
+
 const FACTORIES: Record<SpecimenKind, () => Specimen> = {
   microcosm: createDrop,
   swarm: createSchool,
@@ -483,6 +516,7 @@ const FACTORIES: Record<SpecimenKind, () => Specimen> = {
   phone: createPhone,
   ant: createStiltedAnt,
   ring: createRingRoad,
+  braid: createBraid,
 }
 
 export function createSpecimen(kind: SpecimenKind): Specimen {

@@ -32,6 +32,7 @@ const TASTES: Record<Experience, { draw: number; grit: number; joy: number; minu
   "ecran-moteur": { draw: 6, grit: 0.5, joy: 7.9, minutes: 3 },
   "les-echasses": { draw: 4, grit: 0.75, joy: 6.5, minutes: 3 },
   "bouchon-fantome": { draw: 5, grit: 0.8, joy: 7.4, minutes: 2 },
+  "un-peu-plus-tot": { draw: 6, grit: 0.8, joy: 8, minutes: 3.5 },
   non: { draw: 2, grit: 0.6, joy: 8.6, minutes: 5 },
 }
 

@@ -1,6 +1,6 @@
 import { t } from "../shared/i18n.ts"
 
-export type SpecimenKind = "microcosm" | "swarm" | "forest" | "illusions" | "fractals" | "letters" | "cat" | "magnifier" | "phone" | "ant" | "ring"
+export type SpecimenKind = "microcosm" | "swarm" | "forest" | "illusions" | "fractals" | "letters" | "cat" | "magnifier" | "phone" | "ant" | "ring" | "braid"
 export type DrawerKind = "experience" | "fake" | "eyes" | "slam" | "recursive" | "stuck" | "random" | "empty" | "about"
 
 export interface Experience {
@@ -108,6 +108,15 @@ export const EXPERIENCES: Experience[] = [
     specimen: "ring",
     isNew: true,
   },
+  {
+    id: "un-peu-plus-tot",
+    path: "/experiences/un-peu-plus-tot",
+    title: t("Un peu plus tôt", "A little earlier"),
+    line: t("Quarante-deux secondes. Quelqu’un vient vous voir.", "Forty-two seconds. Somebody comes to see you."),
+    color: "#ff8a6b",
+    specimen: "braid",
+    isNew: true,
+  },
 ]
 
 export interface DrawerSpec {
@@ -147,6 +156,7 @@ export const DRAWERS: DrawerSpec[] = [
   { kind: "random", x: 2, y: 5, w: 2, h: 1, label: t("Au hasard", "At random") },
   { kind: "stuck", x: 4, y: 5, w: 1, h: 1, label: t("Coincé", "Stuck") },
   experienceDrawer("fractales-vivantes", 5, 5, 2, 2),
-  experienceDrawer("bouchon-fantome", 0, 6, 3, 1),
-  { kind: "empty", x: 3, y: 6, w: 2, h: 1, label: t("Vide", "Empty") },
+  experienceDrawer("bouchon-fantome", 0, 6, 2, 1),
+  experienceDrawer("un-peu-plus-tot", 2, 6, 2, 1),
+  { kind: "empty", x: 4, y: 6, w: 1, h: 1, label: t("Vide", "Empty") },
 ]
