@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="Turn around, and quickly">Retournez-vous, et vite</title>
+    <meta name="description" content="Une place de village, un dimanche. Derrière vous, tout est normal. Pour vous en assurer, il faudrait vous retourner plus vite que cela." data-en="A village square, on a Sunday. Behind you, everything is normal. To be sure of it, you would have to turn around faster than that." />
+    <meta property="og:title" content="Retournez-vous" data-en="Turn around" />
+    <meta property="og:description" content="Derrière vous, tout est normal. Retournez-vous quand même. Plus vite." data-en="Behind you, everything is normal. Turn around all the same. Faster." />
+    <meta name="theme-color" content="#fcfbf7" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/retournez-vous/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage" tabindex="0"></canvas>
+    <div class="lids" id="lids" aria-hidden="true"></div>
+    <article class="journal" id="journal" hidden>
+      <header>
+        <h2 data-en="The Next Day">Le Lendemain</h2>
+        <p data-en="Monday, issue number 1">Lundi, numéro 1</p>
+      </header>
+      <section>
+        <h3 data-en="It has snowed">Il a neigé</h3>
+        <p data-en="Four centimetres, between midnight and five. Nobody saw them fall.">Quatre centimètres, entre minuit et cinq heures. Personne ne les a vus tomber.</p>
+      </section>
+      <section>
+        <h3 data-en="On the other side of the world">À l’autre bout du monde</h3>
+        <p data-en="In Wellington, where it was daytime, a woman lost a red glove at 2.12 pm. She found it eleven minutes later, under a bench.">À Wellington, où il faisait jour, une femme a perdu un gant rouge à 14 h 12. Elle l’a retrouvé onze minutes plus tard, sous un banc.</p>
+      </section>
+      <section id="journal-cabinet" hidden>
+        <h3 data-en="At the cabinet">Au cabinet</h3>
+        <p id="journal-truth"></p>
+      </section>
+    </article>
+    <p class="visually-hidden" id="told" role="status"></p>
+    <main class="caption" id="caption">
+      <h2 id="headline" aria-live="polite"></h2>
+      <p id="detail"></p>
+      <ol class="notes" id="notes" hidden></ol>
+      <p class="crowd" id="crowd"></p>
+      <div class="actions" id="choices"></div>
+      <div class="actions">
+        <button type="button" class="button is-quiet" id="half-turn" hidden data-en="About-turn">Demi-tour</button>
+        <button type="button" class="button is-quiet" id="body" hidden data-en="Turn with the phone">Tourner avec le téléphone</button>
+        <button type="button" class="button" id="down" hidden data-en="Go back down">Redescendre</button>
+        <button type="button" class="button" id="share" hidden data-en="Share">Partager</button>
+        <button type="button" class="button is-quiet" id="up" hidden data-en="See it from above">Revoir d’en haut</button>
+      </div>
+    </main>
+  </body>
+</html>

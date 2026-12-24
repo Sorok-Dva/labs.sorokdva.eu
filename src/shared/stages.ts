@@ -18,6 +18,7 @@ export const STAGES = {
   "bouchon-fantome": ["driving", "arrived", "again"],
   non: ["room", "way", "cat", "question", "end"],
   "un-peu-plus-tot": ["company", "alone", "outside", "held", "again"],
+  "retournez-vous": ["turned", "late", "caught", "above", "question", "witness", "mirror", "night", "price"],
 } as const satisfies Partial<Record<Place, readonly string[]>>
 
 /** A place somebody can go through, and have an opinion about. */
@@ -53,4 +54,5 @@ export const RIPE: Record<Experience, { at?: Stage; after?: number }> = {
   "bouchon-fantome": { at: "arrived" },
   non: { at: "end" },
   "un-peu-plus-tot": { at: "held" },
+  "retournez-vous": { at: "price", after: 240 },
 }

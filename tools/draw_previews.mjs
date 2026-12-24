@@ -152,6 +152,17 @@ const SCENES = {
       await page.evaluate(() => lab.moveNow(24))
     },
   },
+  "retournez-vous": {
+    path: "/experiences/retournez-vous",
+    async play(page) {
+      await page.waitForFunction(() => window.lab)
+      await page.evaluate(() => {
+        lab.hush()
+        lab.head.heading = 172
+      })
+      await wait(3500)
+    },
+  },
   non: {
     path: "/experiences/non",
     async play(page) {

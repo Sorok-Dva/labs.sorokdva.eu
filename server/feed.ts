@@ -28,6 +28,7 @@ const PLACE_NAMES: Record<Place, string> = {
   "livre-d-or": "le livre d’or",
   non: "Non",
   "un-peu-plus-tot": "Un peu plus tôt",
+  "retournez-vous": "Retournez-vous",
 }
 
 const DRAWER_NAMES: Record<string, string> = { fake: "un faux tiroir", eyes: "le tiroir aux yeux", slam: "le tiroir qui claque", about: "le tiroir « à propos »", recursive: "le tiroir dans le tiroir", stuck: "le tiroir coincé", random: "le tiroir au hasard", empty: "le tiroir vide" }
@@ -87,6 +88,7 @@ const ANSWERS: Record<QuestionId, (column: number, question: QuestionId, option:
   "jam-slowest": (column, question) => `🚗 Bouchon fantôme : ralenti à ${rangeOf(question, column, " km/h")}.`,
   "no-cat": (_, __, option) => `🐈‍⬛ Un chat a décidé : ${CAT_ANSWERS[option] ?? option}.`,
   "time-together": (column, question) => `🔵 Un peu plus tôt : ${rangeOf(question, column, " s")} passées avec le petit bleu.`,
+  "turn-fastest": (column, question) => `↩️ Retournez-vous : demi-tour en ${rangeOf(question, column, " ms")}.`,
 }
 
 const MOMENTS: Record<Moment, string> = {
