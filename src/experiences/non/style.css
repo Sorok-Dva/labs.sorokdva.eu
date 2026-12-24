@@ -955,6 +955,35 @@ body.is-handling .field {
   font-size: 1rem;
 }
 
+/* Up there, the cat sits where long sentences would go. */
+.is-meeting .voice {
+  max-width: 12.5em;
+}
+
+@media (min-width: 45rem) {
+  .is-meeting[data-chapter="evening"] .voice {
+    inset-inline-start: 36vw;
+  }
+}
+
+/* The cat takes its time, but nobody has to wait for it. */
+.button.leave {
+  position: fixed;
+  z-index: 8;
+  bottom: calc(3.7rem + env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  background: var(--bare);
+  animation: leave-in 0.6s both;
+}
+
+@keyframes leave-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Afterwards */
 .last {
   position: fixed;

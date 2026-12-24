@@ -293,11 +293,30 @@ export const TIRED_YES = {
 }
 
 export const CAT = {
-  noButtons: line("Il n’y a plus de boutons.", "There are no more buttons."),
-  help: line("Un chat est là. La main est le pointeur, le doigt posé, ou la touche Espace maintenue. Les flèches la déplacent. Le chat décide.", "A cat is here. The hand is the pointer, a finger held down, or the space bar held down. The arrow keys move it. The cat decides."),
-  declined: line("C’est non. Il reste quand même.", "It’s a no. It’s staying anyway."),
-  keys: line("Espace, maintenue : la main. Les flèches la déplacent.", "Space bar, held down: the hand. The arrow keys move it."),
-  finger: line("Un doigt posé, c’est une main tendue.", "A finger held down is a hand held out."),
+  turn: line("Cette fois, c’est un chat qui dit oui ou non.", "This time, a cat says yes or no."),
+  help: line("Un chat est là. La main est le pointeur, le doigt, ou la touche Espace. Les flèches la déplacent. Le chat décide.", "A cat is here. The hand is the pointer, a finger, or the space bar. The arrow keys move it. The cat decides."),
+  offer: {
+    mouse: line("Tendez-lui la main, et ne bougez plus.", "Hold out your hand, and keep still.", "Une main tendue, qui ne bouge plus.", "A hand held out, and kept still."),
+    touch: line("Touchez l’écran : une main se tend. Puis ne bougez plus.", "Touch the screen: a hand reaches out. Then keep still.", "Un doigt sur l’écran : une main se tend. Puis plus rien.", "A finger on the screen: a hand reaches out. Then nothing more."),
+    keys: line("Espace tend la main. Les flèches la déplacent.", "Space holds out the hand. The arrow keys move it."),
+  },
+  /** What the visitor reads while the cat makes up its mind. */
+  signs: {
+    watching: line("Il a vu la main.", "It has seen the hand."),
+    descending: line("Il descend voir.", "It is coming down to see."),
+    coming: line("Il vient. Laissez-le faire.", "It is coming. Let it.", "Il vient, tout seul.", "It is coming, all by itself."),
+    doubting: line("Il hésite.", "It hesitates."),
+    sniffing: line("Il sent les doigts.", "It is smelling the fingers."),
+    rubbing: line("C’est oui.", "It’s a yes."),
+    settled: line("C’est oui. Vous pouvez le caresser.", "It’s a yes. You can stroke it.", "C’est oui. Une caresse est permise.", "It’s a yes. A caress is allowed."),
+    refusing: line("C’est non. Il reste quand même.", "It’s a no. It’s staying anyway."),
+    fleeing: line("Trop près, trop vite. Il se met à l’abri.", "Too close, too fast. It is taking shelter."),
+    apart: line("Il préfère rester un peu plus loin.", "It would rather stay a little further away."),
+  },
+  tooFast: line("Trop vite. Il attend que la main se calme.", "Too fast. It is waiting for the hand to calm down."),
+  poked: line("Appuyer ne l’appelle pas. Attendre, peut-être.", "Tapping does not call it. Waiting might."),
+  leave: line("Le laisser tranquille", "Leave it alone"),
+  goOn: line("Continuer", "Go on"),
   moods: {
     perched: line("Le chat est assis en hauteur. Il regarde ailleurs.", "The cat is sitting up high. It is looking elsewhere."),
     watching: line("Le chat regarde la main.", "The cat is looking at the hand."),
