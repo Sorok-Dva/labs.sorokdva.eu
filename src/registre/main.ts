@@ -84,6 +84,7 @@ const ENTRIES: Entry[] = [
   { question: "screen-guess", title: t("En un an dans l’espace, jusqu’où un écran allumé se pousserait-il ?", "How far would a lit screen push itself in a year in space?"), path: "/experiences/ecran-moteur", invitation: t("Voir jusqu’où il va", "See how far it gets") },
   { question: "ant-overshoot", title: t("De combien ont-ils dépassé le nid ?", "How far past the nest did they go?"), path: "/experiences/les-echasses", invitation: t("Rentrer au nid", "Go back to the nest") },
   { question: "jam-slowest", title: t("Jusqu’où ont-ils ralenti ?", "How slow did they get?"), path: "/experiences/bouchon-fantome", invitation: t("Prendre le volant", "Take the wheel") },
+  { question: "time-together", title: t("Combien de temps ont-ils tenu compagnie au petit bleu ?", "How long did they keep the little blue one company?"), path: "/experiences/un-peu-plus-tot", invitation: t("Aller le voir", "Go and see it") },
 ]
 
 /** Longest row, in stars. */

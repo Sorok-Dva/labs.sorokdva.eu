@@ -1,6 +1,6 @@
 # Labs, cabinet de curiosités numériques
 
-Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, douze expériences plein écran et un registre anonyme de ce que font les visiteurs.
+Le site https://labs.sorokdva.eu : un cabinet d'apothicaire en 3D, treize expériences plein écran et un registre anonyme de ce que font les visiteurs.
 
 ```sh
 npm install
@@ -207,6 +207,12 @@ Uranus, les astéroïdes, Voyager 1, les étoiles, la nébuleuse d'Orion, les ga
 python3 tools/align_lexique.py Lexique383.tsv > aligned.txt
 node tools/find_exceptions.ts aligned.txt
 ```
+
+## Un peu plus tôt : 42 secondes en volume
+
+Tout ce qui bouge sur la page pendant 42 secondes est gardé, à raison de trente tranches par seconde, puis montré d'un bloc : deux dimensions d'espace, une de temps. Dans `src/experiences/un-peu-plus-tot/`, `life.ts` contient les règles, sans aucune image (`npm test` vérifie que personne ne saute ni ne sort de la page, et que la fin du petit bleu est tirée au sort avant le premier geste). `solid.ts` montre le bloc en 3D. Un empilement strict se déchire dès qu'un geste est brusque : `thread.ts` arrondit donc chaque trajet sur un dixième de seconde environ, puis en fait un fil qui s'amincit quand on le tire. Le début et la fin n'y changent pas de place, les gestes calmes à peine. `flat.ts` montre les tranches elles-mêmes, sans WebGL.
+
+Pendant la première vie, `guide.ts` choisit la phrase qui dit ce qui se passe, et le petit bleu joue (`life.ts`). Les jeux n'allongent jamais les 42 secondes : leurs durées sont des parts du temps qui lui reste. À la fin, le bloc se rejoue seul dans les deux sens, sauf si le visiteur a demandé moins d'animations.
 
 ## Non : une expérience sur le consentement
 

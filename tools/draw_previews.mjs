@@ -135,6 +135,23 @@ const SCENES = {
       await wait(3200)
     },
   },
+  "un-peu-plus-tot": {
+    path: "/experiences/un-peu-plus-tot",
+    async play(page) {
+      await page.waitForFunction(() => window.lab)
+      // A life among others: a walk, two rests, a last tour alone.
+      await page.evaluate(() => {
+        const rest = (second, from, to) => Math.min(1, Math.max(0, (second - from) / (to - from)))
+        lab.rush((second, { width, height }) => {
+          const wander = Math.min(second, 9) + Math.max(0, Math.min(second, 24) - 14) + Math.max(0, second - 30)
+          return { x: width * (-0.35 + 0.5 * Math.sin(wander * 0.62) * (0.4 + 0.6 * rest(second, 0, 6))), y: height * 0.52 * Math.sin(wander * 0.95 + 0.6) }
+        }, [11, 19, 27, 38])
+        lab.skip(4)
+      })
+      await wait(1200)
+      await page.evaluate(() => lab.moveNow(24))
+    },
+  },
   non: {
     path: "/experiences/non",
     async play(page) {

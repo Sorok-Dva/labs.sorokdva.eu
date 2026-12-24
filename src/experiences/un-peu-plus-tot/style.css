@@ -1,0 +1,308 @@
+:root {
+  --ground: #f7efeb;
+  --ink: #33191f;
+  --ink-soft: #77565a;
+  --accent: #33191f;
+  --accent-ink: #fbf3ef;
+  --you: #e23f1c;
+  --blue: #2a50e0;
+}
+
+body {
+  overflow: hidden;
+  background: linear-gradient(#efe0db, #e3cec8 46%, #d6bbb4);
+}
+
+.stage {
+  cursor: none;
+}
+
+.stage:focus-visible {
+  outline-offset: -4px;
+}
+
+.is-outside .stage {
+  cursor: grab;
+}
+
+.is-outside .stage:active {
+  cursor: grabbing;
+}
+
+.is-outside .bar {
+  background: none;
+}
+
+.telling {
+  position: fixed;
+  z-index: 3;
+  top: 5.6rem;
+  left: 50%;
+  width: min(50rem, calc(100vw - 2 * var(--gutter)));
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.telling h2 {
+  font-size: clamp(1.6rem, 3.5vw, 2.7rem);
+  white-space: pre-line;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.telling p {
+  margin-top: 0.6rem;
+  font-size: 1.05rem;
+  opacity: 0;
+  transition: opacity 0.6s 0.3s;
+}
+
+.telling .is-visible {
+  opacity: 1;
+}
+
+.desk {
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 0;
+  padding: 0 var(--gutter) max(1.5rem, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 1.1rem;
+  pointer-events: none;
+}
+
+.desk > * {
+  pointer-events: auto;
+}
+
+.page {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 1.5rem;
+  width: 11rem;
+  border: 1px solid #fff;
+  box-shadow: 0 0.5rem 1.4rem rgb(90 40 35 / 0.2);
+}
+
+/* The line fills up while one lives. Afterwards, it is a handle. */
+.thread {
+  --lived: 0;
+  --end: 0;
+  position: relative;
+  width: min(42rem, 100%);
+  height: 2.75rem;
+}
+
+.thread::before,
+.thread-lived,
+.thread-notch {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0.6rem;
+}
+
+.thread::before {
+  right: 0;
+  height: 2px;
+  background: color-mix(in oklab, var(--ink), transparent 80%);
+}
+
+.thread-lived {
+  width: 100%;
+  height: 2px;
+  background: var(--ink);
+  transform: scaleX(var(--lived));
+  transform-origin: left;
+}
+
+.thread-notch {
+  left: calc(var(--end) * 100%);
+  bottom: calc(0.6rem - 4px);
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  background: var(--blue);
+}
+
+.thread input {
+  position: absolute;
+  inset: 0 -0.7rem;
+  width: calc(100% + 1.4rem);
+  height: 1.3rem;
+  top: auto;
+  margin: 0;
+  background: none;
+  appearance: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.thread-now {
+  position: absolute;
+  left: clamp(2.4rem, var(--lived) * 100%, 100% - 2.4rem);
+  bottom: 1.35rem;
+  transform: translateX(-50%);
+  font-size: 0.9rem;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Seconds left, at the end of what is already lived. */
+.thread-left {
+  position: absolute;
+  left: clamp(1.2rem, var(--lived) * 100%, 100% - 1.2rem);
+  bottom: 1.2rem;
+  transform: translateX(-50%);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.is-outside .thread-left {
+  opacity: 0;
+}
+
+.is-held .thread-now {
+  opacity: 1;
+}
+
+.is-held .thread input {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+
+.thread input:focus-visible {
+  outline: none;
+}
+
+.thread input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.thread input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.thread input::-webkit-slider-runnable-track {
+  height: 1.3rem;
+}
+
+.thread input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0.2rem 0.6rem rgb(90 40 35 / 0.3);
+}
+
+.thread input::-moz-range-thumb {
+  width: 1.4rem;
+  height: 1.4rem;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 2rem;
+}
+
+/* Two ways to go: each button points to its own side, and becomes a pause while it reads. */
+.reading .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.reading .button::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.8rem;
+  background: currentcolor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.reading .is-past::before {
+  scale: -1 1;
+}
+
+.reading .is-future::before {
+  order: 1;
+}
+
+.reading [aria-pressed="true"]::before {
+  clip-path: polygon(0 0, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.reading,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .telling {
+    top: 6.4rem;
+  }
+
+  .telling h2 {
+    font-size: 1.55rem;
+  }
+
+  .telling p {
+    font-size: 0.98rem;
+  }
+
+  .page {
+    display: none;
+  }
+}
+
+/* A phone lying down. */
+@media (max-height: 30rem) {
+  .telling {
+    top: 3.6rem;
+    left: var(--gutter);
+    width: 40vw;
+    transform: none;
+    text-align: left;
+  }
+
+  .telling h2 {
+    font-size: 1.3rem;
+  }
+
+  .telling p {
+    font-size: 0.85rem;
+  }
+
+  .page {
+    display: none;
+  }
+
+  .desk {
+    gap: 0.5rem;
+    padding-bottom: 0.8rem;
+  }
+
+  .actions .button {
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+  }
+}

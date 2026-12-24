@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-en="A little earlier, 42 seconds seen from outside">Un peu plus tôt, 42 secondes vues du dehors</title>
+    <meta name="description" content="Bougez pendant 42 secondes. Quelqu’un vous tiendra compagnie. Ensuite, vous verrez le temps de côté." data-en="Move for 42 seconds. Somebody will keep you company. Then you will see time from the side." />
+    <meta property="og:title" content="Un peu plus tôt" data-en="A little earlier" />
+    <meta property="og:description" content="Bougez pendant 42&nbsp;secondes, puis regardez-les de côté. Rien n’y manque." data-en="Move for 42&nbsp;seconds, then look at them from the side. Nothing is missing." />
+    <meta name="theme-color" content="#f7efeb" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/experiences/un-peu-plus-tot/main.ts"></script>
+  </head>
+  <body>
+    <canvas class="stage" id="stage" tabindex="0"></canvas>
+    <p class="visually-hidden" id="told" role="status"></p>
+    <main>
+      <div class="telling" id="telling">
+        <h2 id="headline" aria-live="polite"></h2>
+        <p id="detail"></p>
+        <p class="crowd" id="crowd"></p>
+      </div>
+      <div class="desk" id="desk">
+        <canvas class="page" id="page" hidden></canvas>
+        <div class="thread" id="thread">
+          <i class="thread-lived"></i>
+          <i class="thread-notch"></i>
+          <span class="thread-left" id="left" aria-hidden="true"></span>
+          <span class="thread-now" id="now-label" aria-hidden="true" data-en="now">maintenant</span>
+          <input type="range" id="now" min="0" max="42" step="0.05" value="0" disabled />
+        </div>
+        <div class="choices">
+          <div class="reading" id="reading" hidden>
+            <button type="button" class="button is-quiet is-past" id="past" aria-pressed="false" data-en="Towards the past">Vers le passé</button>
+            <button type="button" class="button is-quiet is-future" id="future" aria-pressed="false" data-en="Towards the future">Vers le futur</button>
+          </div>
+          <div class="actions" id="actions" hidden>
+            <button type="button" class="button" id="share" data-en="Share">Partager</button>
+            <button type="button" class="button is-quiet" id="again" data-en="Live 42 seconds again">Revivre 42 secondes</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

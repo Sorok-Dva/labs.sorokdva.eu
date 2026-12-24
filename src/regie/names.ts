@@ -38,6 +38,7 @@ const STAGE_NAMES: { [P in Experience]: Record<(typeof STAGES)[P][number], strin
   "les-echasses": { crumb: t("la miette", "the crumb"), "home-1": t("retour 1", "return 1"), "home-2": t("retour 2, échasses", "return 2, stilts"), "home-3": t("retour 3", "return 3"), end: t("la fin", "the end") },
   "bouchon-fantome": { driving: t("démarre", "sets off"), arrived: t("arrive, fin", "arrives, end"), again: t("repart", "sets off again") },
   non: { room: t("la pièce", "the room"), way: t("un des deux chemins", "one of the two ways"), cat: t("le chat", "the cat"), question: t("la vraie question", "the real question"), end: t("la fin", "the end") },
+  "un-peu-plus-tot": { company: t("12 s de compagnie", "12 s of company"), alone: t("le bleu s’arrête", "the blue one stops"), outside: t("vu du dehors", "seen from outside"), held: t("tient maintenant, fin", "holds now, end"), again: t("une autre vie", "another life") },
 }
 
 const FIND_NAMES: Record<Moment, string> = {
