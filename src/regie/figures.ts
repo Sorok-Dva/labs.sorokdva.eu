@@ -25,7 +25,7 @@ export function createTiles(): { root: HTMLElement; show: (report: Report) => vo
       root.replaceChildren(
         tile(t("Pages ouvertes", "Pages opened"), formatNumber(totals.entries), t("par tout le monde", "by everybody")),
         tile(t("Temps passé", "Time spent"), span(totals.seconds), t("par tout le monde", "by everybody")),
-        tile(t("Visiteurs reconnus", "Recognised visitors"), formatNumber(totals.known), totals.newcomers ? t(`dont ${count(totals.newcomers, "nouveau", "new").replace("nouveaus", "nouveaux")}`, `${formatNumber(totals.newcomers)} of them new`) : t("ceux qui ont dit oui", "those who said yes")),
+        tile(t("Visiteurs reconnus", "Recognised visitors"), formatNumber(totals.known), totals.newcomers ? t(`dont ${count(totals.newcomers, "nouveau", "new").replace("nouveaus", "nouveaux")}`, `${formatNumber(totals.newcomers)} of them new`) : t("par nom d’étoile", "by star name")),
         tile(t("Avis", "Opinions"), formatNumber(totals.opinions)),
         tile(t("Mots au livre d’or", "Guestbook messages"), formatNumber(totals.messages)),
       )

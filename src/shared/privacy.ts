@@ -2,9 +2,9 @@ import "./privacy.css"
 import { aliasOf, COLORS, nameOf } from "./alias.ts"
 import { isCounted, setCounted } from "./community.ts"
 import { DETAIL_DAYS } from "./consent.ts"
-import { type Acquaintance, type Answer, answerFollowing, askAboutMe, canAsk, isDeskAnswering, isFollowed, knownNumber, markAsked, onFollowChange } from "./follow.ts"
+import { type Acquaintance, type Answer, answerFollowing, askAboutMe, canAsk, isDeskAnswering, isFollowed, knownNumber, markAsked, markInformed, needsNotice, onFollowChange } from "./follow.ts"
 import { formatDay, formatDuration, formatNumber, lang, t } from "./i18n.ts"
-import { thankForNo } from "./refusal.ts"
+import { EXPERIENCE, LAST_QUESTION, LEAVE_REGISTER, thankForNo } from "./refusal.ts"
 
 const REGISTER = "/registre/#visites"
 /** Time to look at the cabinet before it asks anything. */
@@ -47,34 +47,69 @@ function describeAcquaintance({ first, visits, seconds }: Acquaintance): string 
   return t(`${formatNumber(visits)} visite${visits > 1 ? "s" : ""} depuis le ${since}, ${time} en tout.`, `${formatNumber(visits)} visit${visits > 1 ? "s" : ""} since ${since}, ${time} in all.`)
 }
 
-/** Asks the question of the cabinet, once in a life, without covering anything that is being played. */
+/** The cabinet and register share a single banner. Experiences have their own notes. */
 export function askOnce(): void {
-  if (!canAsk()) return
+  if (!canAsk() && !needsNotice()) return
   setTimeout(() => {
     // Another tab may have asked in the meantime, and without a server there is nobody to recognise anybody.
-    if (canAsk() && isDeskAnswering()) showQuestion()
+    if (isDeskAnswering() && (canAsk() || needsNotice())) showQuestion()
   }, ASK_AFTER)
+}
+
+function linkTo(path: string, label: string, className = ""): HTMLAnchorElement {
+  const link = element("a", className, label)
+  link.href = path
+  return link
 }
 
 function showQuestion(): void {
   const card = element("section", "visit-question")
   card.setAttribute("aria-labelledby", "visit-question-title")
-  const title = element("h2", "", t("Le cabinet peut-il vous reconnaître ?", "May the cabinet recognise you?"))
+  const inform = needsNotice()
+  const title = element("h2", "", inform ? t("Le cabinet vous reconnaît", "The cabinet recognises you") : t("Le cabinet peut-il vous reconnaître ?", "May the cabinet recognise you?"))
   title.id = "visit-question-title"
-  const text = element(
-    "p",
-    "",
-    t(
-      "L’auteur aimerait voir quels tiroirs vous ouvrez et combien de temps vous restez, d’une visite à l’autre. Votre navigateur porterait un numéro tiré au hasard, et rien sur vous ni sur votre appareil. Sinon, votre passage est seulement compté. ",
-      "The author would like to see which drawers you open and how long you stay, from one visit to the next. Your browser would carry a number drawn at random, and nothing about you or your device. Otherwise, your visit is only counted. ",
-    ),
-  )
-  const more = element("a", "", t("Tout ce qu’il garde", "Everything it keeps"))
-  more.href = REGISTER
+  const text = inform
+    ? sentence(
+        t("Ici, vous vous appelez ", "Here, your name is "),
+        createName(),
+        t(". Grâce à un numéro aléatoire gardé dans votre navigateur, l’auteur voit quels tiroirs vous ouvrez et combien de temps vous restez, d’une visite à l’autre. ", ". A random number saved in your browser lets the author see which drawers you open and how long you stay across visits. "),
+      )
+    : element("p", "", t(
+        "L’auteur aimerait voir quels tiroirs vous ouvrez et combien de temps vous restez, d’une visite à l’autre. Votre navigateur porterait un numéro tiré au hasard, et rien sur vous ni sur votre appareil. Sinon, votre passage est seulement compté. ",
+        "The author would like to see which drawers you open and how long you stay, from one visit to the next. Your browser would carry a number drawn at random, and nothing about you or your device. Otherwise, your visit is only counted. ",
+      ))
+  const more = linkTo(REGISTER, t("Tout ce qu’il garde", "Everything it keeps"))
   text.append(more)
   const words = element("div", "visit-question-words")
   words.append(title, text)
   const choices = element("div", "visit-question-choices")
+  const close = () => {
+    card.classList.remove("is-visible")
+    document.body.classList.remove("has-question")
+    setTimeout(() => card.remove(), 500)
+  }
+  card.append(words, choices)
+  document.body.append(card)
+  document.body.classList.add("has-question")
+  requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("is-visible")))
+  if (inform) {
+    const play = linkTo(EXPERIENCE, t("Découvrir « Non »", "Explore “No”"))
+    text.append(" · ", play)
+    const manage = linkTo(LAST_QUESTION, t("Gérer le suivi", "Manage tracking"), "visit-question-choice")
+    const dismiss = element("button", "visit-question-choice", t("Fermer", "Close"))
+    dismiss.type = "button"
+    choices.append(manage, dismiss)
+    const dismissNotice = () => {
+      markInformed()
+      close()
+    }
+    for (const action of [manage, more, play, dismiss]) action.addEventListener("click", dismissNotice)
+    void askAboutMe().then((known) => {
+      if (known && known.rank > 1) text.querySelector(".alias")?.replaceWith(createName(known.rank)!)
+    })
+    onFollowChange(() => !needsNotice() && close())
+    return
+  }
   let isAnswering = false
   const give = async (answer: Answer) => {
     isAnswering = true
@@ -97,17 +132,8 @@ function showQuestion(): void {
     button.addEventListener("click", () => void give(answer))
     choices.append(button)
   }
-  const close = () => {
-    card.classList.remove("is-visible")
-    document.body.classList.remove("has-question")
-    setTimeout(() => card.remove(), 500)
-  }
   // Whoever answers elsewhere, in the notice for instance, has answered.
   onFollowChange(() => !isAnswering && close())
-  card.append(words, choices)
-  document.body.append(card)
-  document.body.classList.add("has-question")
-  requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("is-visible")))
   let seen = 0
   const timer = setInterval(() => {
     if (!document.hidden) seen += 500
@@ -161,12 +187,13 @@ export function createPrivacyNote({ hasWayOut = true } = {}): HTMLElement {
         actions,
       )
       void askAboutMe().then((known) => {
-        // On a first visit, there is nothing to tell yet.
-        if (!known || (known.visits < 2 && known.seconds < 60)) return
+        if (!known || !note.contains(actions)) return
         note.querySelector(".alias")?.replaceWith(createName(known.rank)!)
+        if (known.visits < 2 && known.seconds < 60) return
         actions.before(element("p", "", describeAcquaintance(known)))
       })
-      actions.append(act(t("Ne plus me reconnaître", "Stop recognising me"), () => answerFollowing("no"), () => thankForNo()), ...(hasWayOut ? [stopCounting()] : []))
+      actions.append(linkTo(LAST_QUESTION, t("Gérer le suivi", "Manage tracking"), "text-button"))
+      if (hasWayOut) actions.append(linkTo(LEAVE_REGISTER, t("Sortir du registre", "Leave the register"), "text-button"))
     } else {
       note.replaceChildren(
         element(

@@ -98,6 +98,11 @@
 
 /* The same size and the same weight for both. */
 .visit-question-choice {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  text-decoration: none;
   min-width: 8rem;
   min-height: 2.6rem;
   padding: 0 1.1rem;
@@ -109,8 +114,12 @@
   letter-spacing: -0.01em;
 }
 
+.visit-question a.visit-question-choice {
+  color: inherit;
+}
+
 @media (hover: hover) {
-  .visit-question-choice:hover {
+  .visit-question .visit-question-choice:hover {
     background: #1b1408;
     color: #efe9da;
   }
@@ -150,6 +159,8 @@
 }
 
 .privacy-actions .text-button {
+  display: inline-flex;
+  align-items: center;
   font-size: 0.92rem;
 }
 

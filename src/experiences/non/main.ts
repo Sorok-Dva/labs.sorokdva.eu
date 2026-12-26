@@ -4,6 +4,8 @@ import { reach } from "../../shared/follow.ts"
 import { t } from "../../shared/i18n.ts"
 import { startLoop } from "../../shared/loop.ts"
 import { byId, setAwayTitle } from "../../shared/page.ts"
+import { EXPERIENCE } from "../../shared/refusal.ts"
+import { isVisitCounted } from "./choice.ts"
 import type { Answer, Way } from "./compass.ts"
 import { Front } from "./front.ts"
 import { Hand } from "./hand.ts"
@@ -34,7 +36,8 @@ const show = new Show(front, hand)
 const desk = byId("desk")
 
 /** The scenes weigh much more than the first question, which does not wait for them. */
-const arriving: Promise<World | null> = import("./world.ts")
+const direct = new URLSearchParams(location.search).get("suivi")
+const arriving: Promise<World | null> = direct !== null ? Promise.resolve(null) : import("./world.ts")
   .then(({ World }) => new World(byId<HTMLCanvasElement>("stage"), byId<HTMLCanvasElement>("album")))
   .catch((error) => {
     console.warn(error)
@@ -80,7 +83,7 @@ async function visit(chosen: Way | null): Promise<void> {
   const first = chosen ?? (await askEverything(show, openRoom))
   const world = await arriving
   if (world && !room) show.open(world.stage)
-  if (!world || !first) return visitBlind()
+  if (!world || !first || !acts) return visitBlind()
   let way: Way = first
   reach("way")
   const [{ playCounter }, { walkTheNight }, { finish }] = await acts
@@ -124,8 +127,8 @@ async function visit(chosen: Way | null): Promise<void> {
 let lastAnswer: Answer | null = null
 let isRepeated = false
 /** Loaded while the first questions are being answered. */
-const acts = Promise.all([import("./absurd/index.ts"), import("./dark.ts"), import("./ending.ts")])
-void acts.then(([, , { prepareShare }]) => prepareShare(show, () => (import.meta.env.DEV && world ? world.stage.photograph(1200, 630) : null)))
+const acts = direct !== null ? null : Promise.all([import("./absurd/index.ts"), import("./dark.ts"), import("./ending.ts")])
+void acts?.then(([, , { prepareShare }]) => prepareShare(show, () => (import.meta.env.DEV && world ? world.stage.photograph(1200, 630) : null)))
 
 if (import.meta.env.DEV) {
   const lab = { show, hand, desk, get room() { return room }, get world() { return world } }
@@ -138,4 +141,21 @@ function shortcut(): Way | null {
   for (const permit of ["light", "colour", "movement", "closeness", "you"] as const) show.permits.set(permit, true)
   return way
 }
-void visit(shortcut())
+// This is the same last question, without waiting for the scenes or claiming to have played them.
+if (direct !== null) {
+  void askForReal(show, direct).then((answer) => {
+    show.show(answer === "no" && !isVisitCounted() ? END.left : END[answer])
+    const last = byId("last")
+    const register = document.createElement("a")
+    register.className = "button"
+    register.href = "/registre/#visites"
+    register.textContent = t("Voir le registre", "Visit the register")
+    const play = document.createElement("a")
+    play.className = "text-button"
+    play.href = EXPERIENCE
+    play.textContent = t("Découvrir « Non » depuis le début", "Play “No” from the start")
+    last.replaceChildren(register, play)
+    last.hidden = false
+    last.classList.add("is-visible")
+  })
+} else void visit(shortcut())

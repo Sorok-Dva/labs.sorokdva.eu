@@ -6,7 +6,7 @@ import { isExperience, STAGES } from "./stages.ts"
 
 /**
  * Tells the author's panel that this page is open, and how far its visitor went.
- * Whoever agreed to be recognised sends the number their browser drew at random. For the others,
+ * A recognised browser sends the number it drew at random. For the others,
  * there is only the number of the page, drawn again every time and never written down.
  */
 const STORAGE_KEY = "labs:follow"
@@ -20,6 +20,8 @@ interface Memory {
   answer: Answer | null
   /** The question has been seen, answered or not: it is never asked twice. */
   isAsked: boolean
+  /** Seeing the former opt-in question does not mean the new notice has been seen. */
+  isInformed: boolean
   number: string | null
   /** Last visit, in milliseconds. */
   lastAt: number
@@ -36,17 +38,19 @@ export interface Acquaintance {
   rank: number
 }
 
-let fallback: Memory = { answer: null, isAsked: false, number: null, lastAt: 0, toErase: [] }
+let fallback: Memory = { answer: null, isAsked: false, isInformed: false, number: null, lastAt: 0, toErase: [] }
 
 /** Always read again: another tab may have answered in the meantime. */
-function read(): Memory {
+function read(previous?: string | null): Memory {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<Memory> | null
+    const raw = previous === undefined ? localStorage.getItem(STORAGE_KEY) : previous
+    const stored = JSON.parse(raw ?? "null") as Partial<Memory> | null
     if (stored) {
       const isNumber = (value: unknown): value is string => typeof value === "string" && NUMBER.test(value)
       return {
         answer: stored.answer === "yes" || stored.answer === "no" ? stored.answer : null,
         isAsked: stored.isAsked === true,
+        isInformed: stored.isInformed === true,
         number: isNumber(stored.number) ? stored.number : null,
         lastAt: Number(stored.lastAt) || 0,
         toErase: Array.isArray(stored.toErase) ? stored.toErase.filter(isNumber).slice(0, 5) : [],
@@ -89,6 +93,16 @@ export function markAsked(): void {
   write({ isAsked: true })
 }
 
+/** Dismissing an information banner is never an explicit yes. */
+export function needsNotice(): boolean {
+  const { answer, isInformed } = read()
+  return FOLLOWING === "unless-refused" && !isRobot && isCounted() && answer === null && !isInformed
+}
+
+export function markInformed(): void {
+  write({ isInformed: true })
+}
+
 /** The number of this visitor, drawn the first time it is needed. Null for whoever is not followed. */
 export function visitorNumber(): string | null {
   if (!isFollowed()) return null
@@ -114,6 +128,18 @@ export function onFollowChange(listener: () => void): void {
   changeListeners.add(listener)
 }
 
+function refreshChoice(): void {
+  for (const listener of changeListeners) listener()
+}
+
+// Keep notes up to date if the final question was answered in another tab or just before going back.
+addEventListener("storage", (event) => {
+  if (event.key !== STORAGE_KEY) return
+  const previous = read(event.oldValue)
+  const current = read()
+  if (previous.number !== current.number || previous.answer !== current.answer || previous.isInformed !== current.isInformed) refreshChoice()
+})
+
 /** A yes and a no weigh the same, and hold from the moment they are said. */
 export async function answerFollowing(answer: Answer): Promise<void> {
   const { number, toErase } = read()
@@ -125,7 +151,7 @@ export async function answerFollowing(answer: Answer): Promise<void> {
 async function settle(): Promise<void> {
   // Drawn at once, so that whoever says yes learns their name straight away.
   visitorNumber()
-  for (const listener of changeListeners) listener()
+  refreshChoice()
   await beat()
   await erase()
 }
@@ -187,7 +213,11 @@ export function visit(where: Place): void {
   place = where
   document.addEventListener("visibilitychange", () => (document.hidden ? leave() : void beat()))
   addEventListener("pagehide", leave)
-  addEventListener("pageshow", (event) => event.persisted && void beat())
+  addEventListener("pageshow", (event) => {
+    if (!event.persisted) return
+    void beat()
+    refreshChoice()
+  })
   setInterval(() => void beat(), BEAT)
   void beat().then(erase)
 }

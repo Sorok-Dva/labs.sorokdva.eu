@@ -40,7 +40,11 @@ Une comparaison ne s'affiche qu'à partir de 20 autres personnes. Sans serveur, 
 
 Ils ont leur propre fichier SQLite, que le registre n'ouvre jamais, et inversement. Rien n'y relie une visite à une réponse du registre.
 
-**Les visites.** Chaque page visible dit toutes les 20 secondes où elle est et jusqu'où est allé son visiteur, avec un numéro tiré au hasard à son ouverture, qui reste en mémoire. Le fichier n'en garde que des totaux par page et par heure. Un visiteur n'est reconnu d'une visite à l'autre que s'il l'a accepté : son navigateur garde alors un numéro tiré au hasard, et le fichier l'empreinte de ce numéro, un nom d'étoile et ses passages. Jamais d'adresse, de navigateur, de taille d'écran, de pays ni de site d'origine. Les passages s'effacent après 90 jours, le numéro 13 mois après la dernière visite, tout de suite pour qui change d'avis ou sort du registre. `FOLLOWING`, dans `src/shared/consent.ts`, choisit entre demander d'abord et suivre sauf refus.
+**Les visites.** Chaque page visible signale toutes les 20 secondes sa position et l'étape atteinte. Son numéro temporaire reste en mémoire. Par défaut (`FOLLOWING = "unless-refused"` dans `src/shared/consent.ts`), le cabinet reconnaît aussi le navigateur dès la première page, sauf refus ou sortie du registre. Le navigateur conserve un numéro aléatoire. La régie associe son empreinte à un nom d'étoile et aux passages, sans adresse, navigateur, taille d'écran, pays ni site d'origine. Les détails s'effacent après 90 jours et le numéro 13 mois après la dernière visite.
+
+Le bandeau présente le nom d'étoile. Le fermer ne vaut pas accord. « Gérer le suivi » ouvre directement la question finale de [Non](/experiences/non?suivi), également accessible dans les notices et le registre. « Oui, arrêter » efface le numéro et l'historique et laisse uniquement le comptage. « Non, continuer » conserve le suivi. L'absence de réponse ne modifie rien. La sortie complète du registre retire aussi les réponses et les avis. Revenir dans le registre ne réactive pas le suivi. Les anciens refus sont conservés.
+
+Le mode `"ask"` reste disponible pour demander un accord avant d'attribuer un numéro. Le suivi individuel par pseudonyme produit des parcours consultables en régie. Vérifier les conditions de [l'exemption de consentement pour la mesure d'audience](https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience) avant toute mise en ligne.
 
 **Les avis.** Une note, un « j'aime », un commentaire, une réponse par navigateur et par expérience, modifiable et retirable grâce à un reçu. Seul l'auteur les lit.
 
@@ -53,7 +57,7 @@ Ils ont leur propre fichier SQLite, que le registre n'ouvre jamais, et inverseme
 | `src/shared/consent.ts` | Ce qui est demandé, et combien de temps c'est gardé |
 | `src/shared/follow.ts` | Dire où est la page, `reach("étape")`, accepter ou refuser |
 | `src/shared/stages.ts` | Les étapes de chaque expérience, et le moment de demander un avis |
-| `src/shared/privacy.ts`, `refusal.ts` | La question posée une fois, la note des notices, ce qui suit un non |
+| `src/shared/privacy.ts`, `refusal.ts` | Le bandeau, les notices et les liens vers la question finale |
 | `src/shared/opinion.ts` | Le tiroir où l'on range son avis |
 | `server/archive.ts` | Le fichier et ses versions |
 | `server/visits.ts`, `writings.ts`, `reports.ts` | Les passages et leur oubli, ce qui est écrit, ce que lit la régie |
@@ -226,13 +230,13 @@ La page n'a pas de tiroir. Tout se trouve dans `src/experiences/non/` :
 
 | Fichier | Rôle |
 | --- | --- |
-| `choice.ts` | La réponse du visiteur à la vraie question du site : la lire, la garder |
+| `choice.ts` | Le réglage en vigueur et la réponse à la question finale |
 | `permits.ts` | Ce que le visiteur permet (lumière, couleur, son, mouvement, proximité, « vous »), et qu'il peut reprendre à tout moment |
 | `compass.ts` | Où mènent les réponses, sans rien qui dépende de la page |
 | `words.ts` | Toutes les phrases, avec leur version pour qui ne veut pas être appelé « vous » |
 | `room.ts`, `hall.ts`, `hill.ts` | Les trois lieux, dessinés à l'encre pulvérisée par `ink.ts` |
 | `cat/` | Le chat : `anatomy.ts` et `rig.ts` pour le corps et la marche, `coat.ts` pour le poil, `mind.ts` pour ce qu'il décide |
 
-La page ne demande jamais une permission du navigateur, et ce qu'on y répond pour jouer n'est gardé nulle part, sauf le réglage du son, commun à tout le site. Une phrase qui dit « vous » doit avoir sa version sans (`apart`) : les tests le vérifient.
+Les réponses aux questions du jeu restent sur la page, à l'exception du réglage du son, commun à tout le site. Seule la question finale modifie le suivi. Le lien `/experiences/non?suivi` la présente sans les scènes ni le délai de 45 secondes. Le lien `/experiences/non?suivi=registre` y demande confirmation pour quitter aussi le registre. Une phrase qui dit « vous » doit avoir sa version sans (`apart`) : les tests le vérifient.
 
 Caractère : [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (The Anybody Project Authors, [SIL OFL 1.1](https://openfontlicense.org)), servi depuis le site.

@@ -10,7 +10,7 @@ type Order = "last" | "seconds" | "visits"
 const NEW_VISIT = 30 * 60_000
 const FIRST_ROWS = 15
 
-/** Those who agreed to be recognised, and what they did here. */
+/** Recognised visitors and what they did here. */
 export function createVisitors(onClosed: () => void): { root: HTMLElement; refresh: () => void; open: (id: number) => void } {
   let order: Order = "last"
   let isWhole = false
@@ -47,7 +47,7 @@ export function createVisitors(onClosed: () => void): { root: HTMLElement; refre
       table.hidden = !visitors.length
       more.replaceChildren(
         ...(!visitors.length
-          ? [el("p", "quiet", t("Personne n’a encore accepté d’être reconnu. Les autres comptent quand même dans tous les totaux.", "Nobody has agreed to be recognised yet. Everybody else still counts in all the totals."))]
+          ? [el("p", "quiet", t("Aucun visiteur reconnu pour l’instant. Les visites sans nom restent dans les totaux.", "No recognised visitors yet. Unnamed visits still count towards the totals."))]
           : visitors.length > FIRST_ROWS && !isWhole
             ? [
                 button("text-button", total > visitors.length ? t(`Voir les ${visitors.length} premiers sur ${formatNumber(total)}`, `Show the first ${visitors.length} of ${formatNumber(total)}`) : t(`Voir les ${visitors.length}`, `Show all ${visitors.length}`), () => {

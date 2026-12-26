@@ -9,6 +9,8 @@ import { byId, setAwayTitle } from "../shared/page.ts"
 import { NIGHT } from "../shared/postcard.ts"
 import { refreshAttendance } from "../shared/presence.ts"
 import { askOnce, createPrivacyNote } from "../shared/privacy.ts"
+import { isFollowed, onFollowChange } from "../shared/follow.ts"
+import { LEAVE_REGISTER } from "../shared/refusal.ts"
 import { offerShare } from "../shared/share.ts"
 import { columnLabels, DEED_TEXTS, deedShare, describe, percent, visitorCount } from "../shared/standings.ts"
 
@@ -232,6 +234,10 @@ async function render(): Promise<void> {
 }
 
 byId("leave-button").addEventListener("click", async (event) => {
+  if (isFollowed()) {
+    location.assign(LEAVE_REGISTER)
+    return
+  }
   const button = event.currentTarget as HTMLButtonElement
   button.disabled = true
   await setCounted(!isCounted())
@@ -241,6 +247,7 @@ byId("leave-button").addEventListener("click", async (event) => {
 })
 
 byId("visites-note").append(createPrivacyNote({ hasWayOut: false }))
+onFollowChange(renderLeave)
 askOnce()
 
 // A single star does not make a constellation.

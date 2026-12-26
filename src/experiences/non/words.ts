@@ -333,33 +333,68 @@ export const CAT = {
   },
 }
 
-/** The real one. Nobody is addressed in it: it is the same for everybody. */
+/** The real question names the action so that a yes cannot be mistaken for permission to track. */
+const followed = line("Sous un nom d’étoile, je vois quels tiroirs s’ouvrent, le temps passé dans chacun et les retours au cabinet.", "Under a star name, I can see which drawers open, how long each stays open and when a visitor comes back.")
+const off = line("Sans réponse, le suivi reste désactivé.", "Without an answer, tracking stays off.")
+const start = {
+  ask: line("Activer le suivi de cette visite et des prochaines ?", "Turn on tracking for this visit and future visits?"),
+  state: line("Le choix d’activer le suivi pour cette visite et les prochaines.", "The choice to turn on tracking for this visit and future visits."),
+  yes: line("Oui, activer", "Yes, turn it on"),
+  no: line("Non, sans suivi", "No, keep it off"),
+  kept: off,
+}
+
 export const REAL = {
-  after: {
-    no: line("Tout à l’heure, il y a eu une vraie question. La réponse était non. La revoici, avec la raison.", "Earlier, there was a real question. The answer was no. Here it is again, with the reason."),
-    yes: line("Il y a une vraie question, sur ce site. La réponse était oui. La revoici, avec la raison.", "There is one real question on this site. The answer was yes. Here it is again, with the reason."),
-    null: line("Il y a une vraie question, sur ce site. La voici, avec la raison.", "There is one real question on this site. Here it is, with the reason."),
+  intro: line("Une dernière question. Celle-ci change vraiment quelque chose au cabinet.", "One last question. This one really changes something in the cabinet."),
+  stop: {
+    why: [
+      line("Le cabinet reconnaît déjà ce navigateur grâce à un numéro tiré au hasard.", "The cabinet already recognises this browser by a random number."),
+      followed,
+      line("Si j’arrête, le numéro et l’historique des visites sont effacés. Les visites restent comptées, sans lien entre elles.", "If I stop, the number and visit history are erased. Visits are still counted, with no link between them."),
+    ],
+    ask: line("Faut-il arrêter le suivi de cette visite et des prochaines ?", "Should I stop tracking this visit and future visits?"),
+    state: line("Le choix d’arrêter le suivi pour cette visite et les prochaines.", "The choice to stop tracking this visit and future visits."),
+    yes: line("Oui, arrêter", "Yes, stop"),
+    no: line("Non, continuer", "No, continue"),
+    kept: line("Sans réponse, le suivi reste actif.", "Without an answer, tracking stays on."),
   },
-  why: [
-    line("Je ne vois personne, d’ici. J’ai fait cet endroit, et je ne sais pas s’il arrive jusqu’à quelqu’un.", "I can’t see anybody from here. I made this place, and I don’t know whether it reaches anyone."),
-    line("Avec un oui, je verrai passer un visiteur, sous un nom inventé, d’une curiosité à l’autre : où il s’arrête, ce qu’il aime, s’il revient. Ça m’aide à savoir.", "With a yes, I will see a visitor, under a made-up name, go from one curiosity to the next: where they stop, what they like, whether they come back. It helps me know."),
-  ],
-  counted: line("Avec un non, rien ne se ferme et rien ne change : la visite est seulement comptée. On peut changer d’avis quand on veut, dans la notice.", "With a no, nothing closes and nothing changes: the visit is only counted. Minds can be changed at any time, in the notice."),
-  uncounted: line("Avec un non, rien ne se ferme et rien ne change : la visite n’est même pas comptée. On peut changer d’avis quand on veut, dans la notice.", "With a no, nothing closes and nothing changes: the visit is not even counted. Minds can be changed at any time, in the notice."),
-  ask: line("Est-ce que je peux suivre cette visite, et les prochaines ?", "May I follow this visit, and the next ones?"),
-  state: line("Suivre cette visite et les prochaines, ou ne pas les suivre.", "To follow this visit and the next ones, or not to follow them."),
-  kept: {
-    no: line("Sans réponse, c’est toujours non.", "Without an answer, it is still no."),
-    yes: line("Sans réponse, c’est toujours oui.", "Without an answer, it is still yes."),
-    null: line("Sans réponse, c’est non.", "Without an answer, it is no."),
+  start: {
+    ...start,
+    why: [
+      line("Le suivi est désactivé. La visite est seulement comptée.", "Tracking is off. This visit is only counted."),
+      line("Avec le suivi, le navigateur garde un numéro tiré au hasard.", "With tracking on, the browser keeps a random number."),
+      followed,
+    ],
+  },
+  join: {
+    ...start,
+    why: [
+      line("Ce navigateur a quitté le registre. La visite n’est même pas comptée.", "This browser has left the register. This visit is not even counted."),
+      line("Activer le suivi fait aussi revenir dans le registre. Le navigateur garde alors un numéro tiré au hasard.", "Turning on tracking also rejoins the register. The browser then keeps a random number."),
+      followed,
+    ],
+    ask: line("Revenir dans le registre et activer le suivi ?", "Rejoin the register and turn on tracking?"),
+    state: line("Le choix de revenir dans le registre et d’activer le suivi.", "The choice to rejoin the register and turn on tracking."),
+  },
+  leave: {
+    why: [
+      line("Sortir du registre arrête le suivi et le comptage. Le numéro, l’historique des visites, les réponses et les avis sont effacés.", "Leaving the register stops tracking and counting. The number, visit history, answers and opinions are erased."),
+      line("Les tiroirs restent ouverts.", "All the drawers stay open."),
+    ],
+    ask: line("Sortir du registre ?", "Leave the register?"),
+    state: line("Le choix de sortir du registre.", "The choice to leave the register."),
+    yes: line("Oui, sortir", "Yes, leave"),
+    no: line("Non, rester", "No, stay"),
+    kept: line("Sans réponse, rien ne change.", "Without an answer, nothing changes."),
   },
   skip: line("Ne pas répondre", "Leave it unanswered"),
 }
 
 export const END = {
-  no: line("C’est non. Merci de l’avoir dit.", "It’s a no. Thank you for saying it.", "C’est non. Merci de l’avoir dit.", "It’s a no. Thanks for saying it."),
-  yes: line("C’est oui. Merci de l’avoir dit.", "It’s a yes. Thank you for saying it.", "C’est oui. Merci de l’avoir dit.", "It’s a yes. Thanks for saying it."),
-  silence: line("Pas de réponse. Rien ne change.", "No answer. Nothing changes."),
+  no: line("Le suivi est désactivé.", "Tracking is off."),
+  yes: line("Le suivi est actif.", "Tracking is on."),
+  left: line("Le cabinet ne compte plus rien. Le suivi est désactivé.", "The cabinet no longer counts anything. Tracking is off."),
+  silence: line("Rien ne change.", "Nothing changes."),
   noLast: line("Le chat va quelque part. Je ne regarde pas où.", "The cat is going somewhere. I’m not looking where."),
   yesLast: line("Le chat va quelque part. On fait quelques pas ensemble.", "The cat is going somewhere. We’ll walk along for a while."),
   silenceLast: line("Le chat reste là. Lui non plus n’a pas répondu.", "The cat is staying. It didn’t answer either."),
